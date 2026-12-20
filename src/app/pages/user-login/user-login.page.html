@@ -1,0 +1,7 @@
+<div class="page-container">
+  <div class="component-container">
+    <sign-in *ngIf="currentPageState == PageState.SIGNIN" (stateChange)="changeState($event)"></sign-in>
+    <sign-up *ngIf="currentPageState == PageState.SIGNUP" (stateChange)="changeState($event)"></sign-up>
+    <forgot-password *ngIf="currentPageState == PageState.FORGOTPASSWORD" (stateChange)="changeState($event)"></forgot-password>
+  </div>
+</div>

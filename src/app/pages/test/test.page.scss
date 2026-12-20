@@ -1,0 +1,43 @@
+.buttons-block {
+  padding: 16px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+.btn-block {
+  width: 100%;
+  padding: 18px 20px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.06);
+  color: #111827;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  cursor: pointer;
+  text-align: center;
+  transition: transform 0.1s ease, box-shadow 0.2s ease, background 0.2s ease;
+
+  &:hover {
+    box-shadow: 0 10px 18px rgba(0, 0, 0, 0.09);
+    background: #f9fafb;
+  }
+  &:active {
+    transform: translateY(1px);
+    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.06);
+  }
+
+  &.secondary {
+    background: #f3f4f6;
+    border-color: #e5e7eb;
+  }
+}
+
+.demo-area {
+  padding: 16px;
+}
+.swiper-slide-active {
+  height: calc(100dvh - 64px)
+}

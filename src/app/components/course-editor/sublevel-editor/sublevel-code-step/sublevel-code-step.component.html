@@ -1,0 +1,127 @@
+<div class="code-step">
+  <!-- Тонкая полоска вкладок -->
+  <div class="workspace-tabs">
+    <div class="tabs-container">
+      <button
+        type="button"
+        class="tab"
+        *ngFor="let workspace of languageWorkspaces; trackBy: trackByLanguage"
+        [class.active]="currentWorkspace?.codingLangId === workspace.codingLangId"
+        (click)="selectLanguage(workspace.codingLangId)"
+      >
+        {{ workspace.label }}
+        <button 
+          type="button" 
+          class="tab-remove-btn"
+          (click)="removeLanguage(workspace.codingLangId); $event.stopPropagation()"
+          title="Remove language">
+          ×
+        </button>
+      </button>
+      
+      <div class="add-language-dropdown">
+        <button
+          type="button"
+          class="tab add-tab"
+          [class.active]="showAddLanguageDropdown"
+          (click)="toggleAddLanguageDropdown()"
+        >
+          +
+        </button>
+        <div class="dropdown-menu" *ngIf="showAddLanguageDropdown">
+          <button
+            type="button"
+            class="dropdown-item"
+            *ngFor="let option of getAvailableLanguages()"
+            (click)="addLanguage(option.id)"
+          >
+            {{ option.label }}
+          </button>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Кнопка Reset для сброса userStrokes из correctStrokes -->
+    <button
+      type="button"
+      class="reset-btn"
+      (click)="resetUserStrokes()"
+      title="Reset user code from correct solution">
+      🔄 Reset User Data
+    </button>
+  </div>
+
+  <div class="code-pane-switcher">
+    <button
+      type="button"
+      class="code-pane-btn"
+      [class.active]="activeCodePane === 'correct'"
+      (click)="activeCodePane = 'correct'"
+      title="Show correct solution editor">
+      Correct Code
+    </button>
+    <button
+      type="button"
+      class="code-pane-btn"
+      [class.active]="activeCodePane === 'user'"
+      (click)="activeCodePane = 'user'"
+      title="Show user code editor">
+      User Code
+    </button>
+  </div>
+
+  <!-- Два редактора на всю высоту -->
+  <div class="code-workspace-columns">
+    <section class="code-column correct-column" [class.code-column--mobile-hidden]="activeCodePane !== 'correct'">
+      <div class="code-editor-wrapper">
+        <code-editor
+          #correctEditor
+          [codingLangId]="getCurrentLangId()"
+          [strokes]="correctStrokes"
+          [codeAvailableData]="availableData"
+          [textMode]="true"
+          [editorKey]="getEditorKey()"
+          (strokesChange)="onCorrectStrokesChange($event)"
+          (textModeNormalization)="onCorrectTextModeNormalization($event.strokes)">
+        </code-editor>
+      </div>
+    </section>
+
+    <section class="code-column user-column" [class.code-column--mobile-hidden]="activeCodePane !== 'user'">
+      <div class="code-editor-wrapper">
+        <code-editor
+          #userEditor
+          [codingLangId]="getCurrentLangId()"
+          [strokes]="userStrokes"
+          [codeAvailableData]="availableData"
+          [textMode]="false"
+          [editorKey]="getEditorKey()"
+          (strokesChange)="onUserStrokesChange($event)">
+        </code-editor>
+      </div>
+    </section>
+  </div>
+
+  <div class="form-actions" *ngIf="!hideActions">
+    <button type="button" class="btn-secondary" (click)="onCancel()">
+      Cancel
+    </button>
+    <button type="button" class="btn-secondary" (click)="onBack()">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20">
+        <path fill="currentColor" d="M15.41 16.59L10.83 12l4.58-4.59L14 6l-6 6 6 6 1.41-1.41z"/>
+      </svg>
+      Back to Content
+    </button>
+    <button type="button" class="btn-primary" (click)="onComplete()">
+      Save SubLevel
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20">
+        <path fill="currentColor" d="M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z"/>
+      </svg>
+    </button>
+  </div>
+</div>
+
+
+
+
+

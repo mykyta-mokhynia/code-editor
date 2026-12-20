@@ -1,0 +1,151 @@
+<div class="test-edit-modal" *ngIf="draft" (click)="onCancel()">
+  <div class="modal-content" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h3>Edit Element</h3>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-primary" (click)="onSave()" [disabled]="errors && errors.length > 0">
+          Save
+        </button>
+        <button type="button" class="btn btn-secondary" (click)="onCancel()">Cancel</button>
+      </div>
+    </div>
+
+    <div class="modal-body">
+      <!-- Validation Errors -->
+      <div class="errors-container" *ngIf="errors && errors.length > 0">
+        <div class="error-item" *ngFor="let error of errors">
+          ⚠️ {{ error }}
+        </div>
+      </div>
+
+      <!-- HTML Mode: Tag Name -->
+      <div class="form-group" *ngIf="!isCss">
+        <label>Tag Name:</label>
+        <div class="tag-name-display">{{ tagName }}</div>
+      </div>
+
+      <!-- CSS Mode: Selector -->
+      <div class="form-group" *ngIf="isCss">
+        <label>Selector:</label>
+        <input type="text" class="form-input" [(ngModel)]="selector" (ngModelChange)="onSelectorChange($event)"
+          placeholder="e.g., .class, #id, element" />
+      </div>
+
+      <!-- HTML Mode: Text Content -->
+      <div class="form-group" *ngIf="!isCss">
+        <label>Text Content:</label>
+        <div class="textarea-container">
+          <textarea class="form-textarea" [(ngModel)]="textContent" (ngModelChange)="onTextContentChange($event)"
+            (keydown)="onTextareaKeydown($event)" placeholder="Enter text content..." rows="4" #textArea></textarea>
+          <!-- Визуальный индикатор <br> для каждой строки -->
+          <div class="br-indicators">
+            <span *ngFor="let line of textContentLines.slice(0, -1)" class="br-indicator" title="<br>">&lt;br&gt;</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- CSS Mode: Declarations -->
+      <div class="form-group" *ngIf="isCss">
+        <label>Declarations:</label>
+        <div class="declarations-list" *ngIf="declarations.length > 0">
+          <div class="declaration-row" *ngFor="let decl of declarations; let i = index; trackBy: trackByDeclIndex">
+            <input type="text" class="decl-property-input" [ngModel]="decl.property"
+              (ngModelChange)="onDeclPropertyChange(i, $event)" placeholder="property" />
+            <span class="colon-separator">:</span>
+            <input type="text" class="decl-value-input" [ngModel]="decl.value"
+              (ngModelChange)="onDeclValueChange(i, $event)" placeholder="value" />
+            <label class="important-label" [class.checked]="decl.important">
+              <input type="checkbox" [ngModel]="decl.important" (ngModelChange)="onDeclImportantChange(i, $event)" />
+              <span class="checkbox-indicator" *ngIf="decl.important">✓</span>
+              <span class="important-text">!</span>
+            </label>
+            <button class="remove-decl-btn" (click)="removeDeclaration(i)" title="Remove declaration">×</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- HTML Mode: Attributes List -->
+      <div class="attributes-section" *ngIf="!isCss && attributeEntries.length > 0">
+        <h4>Attributes:</h4>
+        <div class="attributes-list">
+          <div class="attribute-row" *ngFor="let attr of attributeEntries; trackBy: trackByAttrKey">
+            <span class="attr-key">{{ attr.key }}</span>
+            <span class="attr-separator">-</span>
+            <input type="text" class="attr-value-input" [ngModel]="formatAttrValue(attr.value)"
+              (ngModelChange)="onAttrValueChange(attr.key, $event)" (keydown.enter)="$any($event.target).blur()"
+              placeholder="value" />
+            <button class="remove-attr-btn" (click)="removeAttribute(attr.key)" title="Remove attribute">×</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- HTML Mode: Add Attribute Section -->
+      <div class="add-attribute-section" *ngIf="!isCss">
+        <h4>Add Attribute:</h4>
+        <div class="add-attr-container">
+          <div class="attr-key-combo">
+            <input type="text" class="combo-input" [(ngModel)]="newAttrKey" placeholder="Attribute name"
+              (keydown.enter)="addAttribute()" #keyCombo />
+            <button class="combo-toggle" (click)="toggleCommonAttrs()">▼</button>
+            <ul class="combo-list" *ngIf="showCommonAttrs">
+              <li class="combo-item" *ngFor="let attr of commonAttrs"
+                (click)="selectCommonAttr(attr); keyCombo.focus()">
+                {{ attr }}
+              </li>
+            </ul>
+          </div>
+          <div class="attr-value-container">
+            <input type="text" class="form-input" [(ngModel)]="newAttrValue"
+              placeholder="Attribute value (or leave empty for boolean)" (keydown.enter)="addAttribute()" #valueInput />
+          </div>
+          <button class="add-attr-btn-full" (click)="addAttribute()" [disabled]="!newAttrKey"
+            [title]="newAttrKey ? 'Add attribute' : 'Enter attribute name'">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" class="add-icon">
+              <path
+                d="M352 128C352 110.3 337.7 96 320 96C302.3 96 288 110.3 288 128L288 288L128 288C110.3 288 96 302.3 96 320C96 337.7 110.3 352 128 352L288 352L288 512C288 529.7 302.3 544 320 544C337.7 544 352 529.7 352 512L352 352L512 352C529.7 352 544 337.7 544 320C544 302.3 529.7 288 512 288L352 288L352 128z" />
+            </svg>
+            Add Attribute
+          </button>
+        </div>
+      </div>
+
+      <!-- CSS Mode: Add Declaration Section -->
+      <div class="add-attribute-section" *ngIf="isCss">
+        <h4>Add Declaration:</h4>
+        <div class="add-attr-container">
+          <div class="attr-value-container">
+            <input type="text" class="form-input" [(ngModel)]="newDeclProperty"
+              placeholder="Property name (e.g., color, margin)" (keydown.enter)="addDeclaration()" />
+          </div>
+          <div class="attr-value-container">
+            <input type="text" class="form-input" [(ngModel)]="newDeclValue"
+              placeholder="Property value (e.g., red, 10px)" (keydown.enter)="addDeclaration()" />
+          </div>
+          <div class="important-container">
+            <label class="important-label" [class.checked]="newDeclImportant">
+              <input type="checkbox" [(ngModel)]="newDeclImportant" />
+              <span class="checkbox-indicator" *ngIf="newDeclImportant">✓</span>
+              <span class="important-text">!</span>
+            </label>
+          </div>
+          <button class="add-attr-btn-full" (click)="addDeclaration()" [disabled]="!newDeclProperty"
+            [title]="newDeclProperty ? 'Add declaration' : 'Enter property name'">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" class="add-icon">
+              <path
+                d="M352 128C352 110.3 337.7 96 320 96C302.3 96 288 110.3 288 128L288 288L128 288C110.3 288 96 302.3 96 320C96 337.7 110.3 352 128 352L288 352L288 512C288 529.7 302.3 544 320 544C337.7 544 352 529.7 352 512L352 352L512 352C529.7 352 544 337.7 544 320C544 302.3 529.7 288 512 288L352 288L352 128z" />
+            </svg>
+            Add Declaration
+          </button>
+        </div>
+      </div>
+
+      <!-- Preview -->
+      <div class="preview-section">
+        <h4>Preview:</h4>
+        <div class="preview-code">
+          <code [innerHTML]="highlightedPreview"></code>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

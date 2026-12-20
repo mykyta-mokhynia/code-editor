@@ -1,0 +1,141 @@
+<nav class="nav">
+  <button type="button" class="menu back nav-icon-button" [class.active]="backActive" (click)="onMenuOrBackClick()">
+    <svg viewBox="110 100 125 100" xmlns="http://www.w3.org/2000/svg">
+      <g transform="scale(3)">
+        <path class="line--1" d="M0 40h62c18 0 18-20-17 5L31 55" />
+        <path class="line--2" d="M0 50h80" />
+        <path class="line--3" d="M0 60h62c18 0 18 20-17-5L31 45" />
+      </g>
+    </svg>
+  </button>
+  <div class="logo">
+    <img src="../assets/BrilliantLabsLogo.png" alt="Brilliant Labs" />
+  </div>
+  <div class="nav-actions">
+    <button type="button" class="theme-toggle nav-icon-button" (click)="toggleTheme($event)" title="Toggle theme">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640">
+        <path
+          d="M512 320C512 214 426 128 320 128L320 512C426 512 512 426 512 320zM64 320C64 178.6 178.6 64 320 64C461.4 64 576 178.6 576 320C576 461.4 461.4 576 320 576C178.6 576 64 461.4 64 320z" />
+      </svg>
+    </button>
+    <div class="icon" (click)="toggleUserMenu($event)">
+      <app-initials-avatar
+        class="user-avatar"
+        [displayName]="user?.nickname || ''"
+        [seed]="user?.id || user?.nickname || 'nav-user'"
+        [size]="36">
+      </app-initials-avatar>
+
+      <!-- User Menu Dropdown -->
+      <div class="user-menu" *ngIf="showUserMenu">
+        <button type="button" class="menu-item" (click)="editProfile($event)">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16">
+            <path
+              d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
+          </svg>
+          Edit Profile
+        </button>
+        <button type="button" class="menu-item" (click)="logout($event)">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16">
+            <path
+              d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z" />
+          </svg>
+          Log Out
+        </button>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- Side Menu -->
+<div class="side-menu" [class.active]="isMenuOpen">
+  <div class="side-menu__header">
+    <app-initials-avatar
+      [displayName]="user?.nickname || 'Builder'"
+      [seed]="user?.id || user?.nickname || 'side-user'"
+      [size]="44">
+    </app-initials-avatar>
+    <div class="side-menu__identity">
+      <strong>{{ user?.nickname || 'Builder' }}</strong>
+      <span>{{ user?.isAdmin ? 'Admin account' : 'Learner account' }}</span>
+    </div>
+  </div>
+
+  <nav class="side-menu__links">
+    <a
+      class="menu-link"
+      routerLink="/home"
+      routerLinkActive="menu-link--active"
+      [routerLinkActiveOptions]="{ exact: false }"
+      (click)="closeSideMenu()">
+      <span class="material-icons menu-link__icon">menu_book</span>
+      <span class="menu-link__content">
+        <span class="menu-link__title">Courses</span>
+        <span class="menu-link__subtitle">Continue your learning path</span>
+      </span>
+    </a>
+
+    <a
+      class="menu-link"
+      routerLink="/leaderboard"
+      routerLinkActive="menu-link--active"
+      [routerLinkActiveOptions]="{ exact: true }"
+      (click)="closeSideMenu()">
+      <span class="material-icons menu-link__icon">leaderboard</span>
+      <span class="menu-link__content">
+        <span class="menu-link__title">Leaderboard</span>
+        <span class="menu-link__subtitle">Track your global rank</span>
+      </span>
+    </a>
+
+    <a
+      class="menu-link"
+      routerLink="/dashboard"
+      routerLinkActive="menu-link--active"
+      [routerLinkActiveOptions]="{ exact: true }"
+      (click)="closeSideMenu()">
+      <span class="material-icons menu-link__icon">dashboard_customize</span>
+      <span class="menu-link__content">
+        <span class="menu-link__title">Dashboard</span>
+        <span class="menu-link__subtitle">See progress and stats</span>
+      </span>
+    </a>
+
+    <div *ngIf="user?.isAdmin" class="side-menu__section-divider" aria-hidden="true">
+      <span class="side-menu__section-divider-line"></span>
+      <span class="side-menu__section-divider-label">Admin Tools</span>
+      <span class="side-menu__section-divider-line"></span>
+    </div>
+
+    <a
+      *ngIf="user?.isAdmin"
+      class="menu-link"
+      routerLink="/test"
+      routerLinkActive="menu-link--active"
+      [routerLinkActiveOptions]="{ exact: true }"
+      (click)="closeSideMenu()">
+      <span class="material-icons menu-link__icon">science</span>
+      <span class="menu-link__content">
+        <span class="menu-link__title">Test</span>
+        <span class="menu-link__subtitle">Internal playground</span>
+      </span>
+    </a>
+
+    <a
+      *ngIf="user?.isAdmin"
+      class="menu-link"
+      routerLink="/admin"
+      routerLinkActive="menu-link--active"
+      [routerLinkActiveOptions]="{ exact: true }"
+      (click)="closeSideMenu()">
+      <span class="material-icons menu-link__icon">admin_panel_settings</span>
+      <span class="menu-link__content">
+        <span class="menu-link__title">Admin Panel</span>
+        <span class="menu-link__subtitle">Manage courses and content</span>
+      </span>
+    </a>
+  </nav>
+</div>
+
+<!-- Overlay -->
+<div class="overlay" *ngIf="isMenuOpen" (click)="closeSideMenu()"></div>

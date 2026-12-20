@@ -1,0 +1,361 @@
+<div class="content-container" [class.content-container--edit]="editorMode">
+  <div class="tiptap-content" *ngIf="content !== null">
+    <section *ngIf="editorMode" class="toolbar editor-toolbar" role="toolbar" aria-label="Rich text toolbar">
+      <div class="editor-toolbar__group">
+        <div class="toolbar-anchor">
+          <button
+            type="button"
+            class="toolbar-btn toolbar-btn--label toolbar-btn--with-caret"
+            [class.toolbar-btn--active]="isMenuOpen('heading') || activeHeading() !== 'paragraph'"
+            [attr.title]="buttonTitle(currentHeadingLabel(), 'Mod+Alt+0..3', '🔠')"
+            (pointerdown)="preserveToolbarSelection($event)"
+            (mousedown)="preserveToolbarSelection($event)"
+            (click)="openMenu('heading')"
+          >
+            <span class="toolbar-heading-glyph" aria-hidden="true">
+              <span>{{ activeHeading() === 'paragraph' ? 'T' : 'H' }}</span>
+              <sub *ngIf="activeHeading() !== 'paragraph'">{{ activeHeading().replace('h', '') }}</sub>
+            </span>
+            <span>{{ currentHeadingLabel() }}</span>
+            <span class="toolbar-caret" aria-hidden="true">
+              <svg class="toolbar-svg" [attr.viewBox]="toolbarIcons.chevronDown.viewBox" focusable="false">
+                <path *ngFor="let path of toolbarIcons.chevronDown.paths" [attr.d]="path"></path>
+              </svg>
+            </span>
+          </button>
+          <div class="toolbar-popover toolbar-popover--menu" *ngIf="isMenuOpen('heading')">
+            <button type="button" class="toolbar-menu-item" *ngFor="let option of headingOptions" [attr.title]="buttonTitle(option.label, option.shortcut, '🔠')" (click)="applyHeading(option.value)">
+              <span class="toolbar-heading-glyph toolbar-heading-glyph--menu" aria-hidden="true">
+                <span>{{ option.value === 'paragraph' ? 'T' : 'H' }}</span>
+                <sub *ngIf="option.value !== 'paragraph'">{{ option.value.replace('h', '') }}</sub>
+              </span>
+              <span>{{ option.label }}</span>
+              <span class="toolbar-menu-shortcut" *ngIf="!isMobileToolbar">{{ displayShortcut(option.shortcut) }}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <span class="editor-toolbar__divider" aria-hidden="true"></span>
+
+      <div class="editor-toolbar__group">
+        <button type="button" class="toolbar-btn toolbar-btn--icon toolbar-btn--desktop-only" [class.toolbar-btn--active]="isActive('bold')" [attr.title]="buttonTitle('Bold', 'Mod+B', '🅱️')" (click)="toggleBold()">
+          <span class="toolbar-glyph toolbar-glyph--bold" aria-hidden="true">B</span>
+        </button>
+        <button type="button" class="toolbar-btn toolbar-btn--icon toolbar-btn--desktop-only" [class.toolbar-btn--active]="isActive('italic')" [attr.title]="buttonTitle('Italic', 'Mod+I', '🖋️')" (click)="toggleItalic()">
+          <span class="toolbar-glyph toolbar-glyph--italic" aria-hidden="true">I</span>
+        </button>
+
+        <div class="toolbar-anchor">
+          <button
+            type="button"
+            class="toolbar-btn toolbar-btn--icon toolbar-btn--with-caret"
+            [class.toolbar-btn--active]="isMenuOpen('format') || isActive('underline') || isActive('strike') || isActive('code')"
+            [attr.title]="buttonTitle('Underline and more', 'Mod+U', '✨')"
+            (pointerdown)="preserveToolbarSelection($event)"
+            (mousedown)="preserveToolbarSelection($event)"
+            (click)="openMenu('format')"
+          >
+            <span class="toolbar-glyph toolbar-glyph--underline" aria-hidden="true">U</span>
+            <span class="toolbar-caret" aria-hidden="true">
+              <svg class="toolbar-svg" [attr.viewBox]="toolbarIcons.chevronDown.viewBox" focusable="false">
+                <path *ngFor="let path of toolbarIcons.chevronDown.paths" [attr.d]="path"></path>
+              </svg>
+            </span>
+          </button>
+          <div class="toolbar-popover toolbar-popover--menu" *ngIf="isMenuOpen('format')">
+            <button type="button" class="toolbar-menu-item" *ngFor="let option of formatOptions" [attr.title]="buttonTitle(option.label, option.shortcut, '✨')" (click)="runFormatAction(option.action)" [style.display]="!option.mobileOnly || isMobileToolbar ? '' : 'none'">
+              <span class="toolbar-glyph toolbar-glyph--menu" aria-hidden="true">{{ formatOptionGlyph(option.action) }}</span>
+              <span>{{ option.label }}</span>
+              <span class="toolbar-menu-shortcut" *ngIf="!isMobileToolbar">{{ displayShortcut(option.shortcut) }}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <span class="editor-toolbar__divider" aria-hidden="true"></span>
+
+      <div class="editor-toolbar__group">
+        <button type="button" class="toolbar-btn toolbar-btn--icon toolbar-btn--desktop-only" [class.toolbar-btn--active]="isActive('orderedList')" [attr.title]="buttonTitle('Numbered list', 'Mod+Shift+7', '🔢')" (click)="toggleOrderedList()">
+          <span class="toolbar-icon" aria-hidden="true">
+            <svg class="toolbar-svg" [attr.viewBox]="toolbarIcons.listOrdered.viewBox" focusable="false">
+              <path *ngFor="let path of toolbarIcons.listOrdered.paths" [attr.d]="path"></path>
+            </svg>
+          </span>
+        </button>
+        <button type="button" class="toolbar-btn toolbar-btn--icon toolbar-btn--desktop-only" [class.toolbar-btn--active]="isActive('bulletList')" [attr.title]="buttonTitle('Bulleted list', 'Mod+Shift+8', '•')" (click)="toggleBulletList()">
+          <span class="toolbar-icon" aria-hidden="true">
+            <svg class="toolbar-svg" [attr.viewBox]="toolbarIcons.listBullet.viewBox" focusable="false">
+              <path *ngFor="let path of toolbarIcons.listBullet.paths" [attr.d]="path"></path>
+            </svg>
+          </span>
+        </button>
+        <div class="toolbar-anchor toolbar-anchor--mobile-only">
+          <button
+            type="button"
+            class="toolbar-btn toolbar-btn--icon toolbar-btn--with-caret toolbar-btn--mobile-only"
+            [class.toolbar-btn--active]="isMenuOpen('list') || isActive('orderedList') || isActive('bulletList')"
+            [attr.title]="buttonTitle('Lists', 'Mod+Shift+7/8', '🔢')"
+            (pointerdown)="preserveToolbarSelection($event)"
+            (mousedown)="preserveToolbarSelection($event)"
+            (click)="openMenu('list')"
+          >
+            <span class="toolbar-icon" aria-hidden="true">
+              <svg class="toolbar-svg" [attr.viewBox]="toolbarIcons.listOrdered.viewBox" focusable="false">
+                <path *ngFor="let path of toolbarIcons.listOrdered.paths" [attr.d]="path"></path>
+              </svg>
+            </span>
+            <span class="toolbar-caret" aria-hidden="true">
+              <svg class="toolbar-svg" [attr.viewBox]="toolbarIcons.chevronDown.viewBox" focusable="false">
+                <path *ngFor="let path of toolbarIcons.chevronDown.paths" [attr.d]="path"></path>
+              </svg>
+            </span>
+          </button>
+          <div class="toolbar-popover toolbar-popover--menu" *ngIf="isMenuOpen('list')">
+            <button type="button" class="toolbar-menu-item" *ngFor="let option of listOptions" [attr.title]="buttonTitle(option.label, option.shortcut, '🔢')" (click)="runListAction(option.action)">
+              <span class="toolbar-icon" aria-hidden="true">
+                <svg class="toolbar-svg" [attr.viewBox]="toolbarIcons[listOptionIcon(option.action)].viewBox" focusable="false">
+                  <path *ngFor="let path of toolbarIcons[listOptionIcon(option.action)].paths" [attr.d]="path"></path>
+                </svg>
+              </span>
+              <span>{{ option.label }}</span>
+              <span class="toolbar-menu-shortcut" *ngIf="!isMobileToolbar">{{ displayShortcut(option.shortcut) }}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <span class="editor-toolbar__divider" aria-hidden="true"></span>
+
+      <div class="editor-toolbar__group">
+        <div class="toolbar-anchor">
+          <button
+            type="button"
+            class="toolbar-btn toolbar-btn--icon toolbar-btn--with-caret"
+            [class.toolbar-btn--active]="isMenuOpen('align') || activeAlign() !== 'left'"
+            [attr.title]="buttonTitle('Alignment', 'Mod+Alt+L/C/R/J', '📐')"
+            (pointerdown)="preserveToolbarSelection($event)"
+            (mousedown)="preserveToolbarSelection($event)"
+            (click)="openMenu('align')"
+          >
+            <span class="toolbar-icon" aria-hidden="true">
+              <svg class="toolbar-svg" [attr.viewBox]="toolbarIcons[currentAlignIcon()].viewBox" focusable="false">
+                <path *ngFor="let path of toolbarIcons[currentAlignIcon()].paths" [attr.d]="path"></path>
+              </svg>
+            </span>
+            <span class="toolbar-caret" aria-hidden="true">
+              <svg class="toolbar-svg" [attr.viewBox]="toolbarIcons.chevronDown.viewBox" focusable="false">
+                <path *ngFor="let path of toolbarIcons.chevronDown.paths" [attr.d]="path"></path>
+              </svg>
+            </span>
+          </button>
+          <div class="toolbar-popover toolbar-popover--menu" *ngIf="isMenuOpen('align')">
+            <button type="button" class="toolbar-menu-item" *ngFor="let option of alignOptions" [attr.title]="buttonTitle(option.label, option.shortcut, '📐')" (click)="applyAlign(option.value)">
+              <span class="toolbar-icon" aria-hidden="true">
+                <svg class="toolbar-svg" [attr.viewBox]="toolbarIcons[option.icon].viewBox" focusable="false">
+                  <path *ngFor="let path of toolbarIcons[option.icon].paths" [attr.d]="path"></path>
+                </svg>
+              </span>
+              <span>{{ option.label }}</span>
+              <span class="toolbar-menu-shortcut" *ngIf="!isMobileToolbar">{{ displayShortcut(option.shortcut) }}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <span class="editor-toolbar__divider" aria-hidden="true"></span>
+
+      <div class="editor-toolbar__group">
+        <div class="toolbar-anchor">
+          <button
+            type="button"
+            class="toolbar-btn toolbar-btn--icon toolbar-btn--with-caret"
+            [class.toolbar-btn--active]="isMenuOpen('color') || hasActiveColors()"
+            [attr.title]="buttonTitle('Text color and highlight')"
+            (pointerdown)="preserveToolbarSelection($event)"
+            (mousedown)="preserveToolbarSelection($event)"
+            (click)="openMenu('color')"
+          >
+            <span class="toolbar-color-icon" aria-hidden="true">
+              <span class="toolbar-color-icon__letter">A</span>
+              <span class="toolbar-color-icon__underline" [style.background]="activeTextColor() || '#111827'"></span>
+            </span>
+            <span class="toolbar-caret" aria-hidden="true">
+              <svg class="toolbar-svg" [attr.viewBox]="toolbarIcons.chevronDown.viewBox" focusable="false">
+                <path *ngFor="let path of toolbarIcons.chevronDown.paths" [attr.d]="path"></path>
+              </svg>
+            </span>
+          </button>
+          <div class="toolbar-popover toolbar-popover--palette" *ngIf="isMenuOpen('color')">
+            <div class="toolbar-popover__section">
+              <div class="toolbar-popover__row">
+                <div class="toolbar-popover__title">Text color</div>
+                <button type="button" class="palette-clear palette-clear--inline" (click)="clearTextColor()">
+                  <ng-container *ngIf="!isMobileToolbar; else defaultNoShortcut">Default ({{ displayShortcut('Mod+Alt+X') }})</ng-container>
+                  <ng-template #defaultNoShortcut>Default</ng-template>
+                </button>
+              </div>
+              <div class="palette-grid">
+                <button
+                  type="button"
+                  class="palette-swatch"
+                  *ngFor="let color of textColors"
+                  [class.palette-swatch--active]="activeTextColor() === color"
+                  [style.background]="color"
+                  [attr.aria-label]="color"
+                  [attr.title]="'Text color ' + color"
+                  (click)="setTextColor(color)"
+                ></button>
+              </div>
+            </div>
+
+            <div class="toolbar-popover__section toolbar-popover__section--bordered">
+              <div class="toolbar-popover__row">
+                <div class="toolbar-popover__title">Highlight</div>
+                <button type="button" class="palette-clear palette-clear--inline" (click)="clearHighlight()">
+                  <ng-container *ngIf="!isMobileToolbar; else clearNoShortcut">Clear ({{ displayShortcut('Mod+Alt+H') }})</ng-container>
+                  <ng-template #clearNoShortcut>Clear</ng-template>
+                </button>
+              </div>
+              <div class="palette-grid palette-grid--highlight">
+                <button
+                  type="button"
+                  class="palette-swatch"
+                  *ngFor="let color of highlightColors"
+                  [class.palette-swatch--active]="activeHighlightColor() === color"
+                  [style.background]="color"
+                  [attr.aria-label]="color"
+                  [attr.title]="'Highlight ' + color"
+                  (click)="setHighlight(color)"
+                ></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <span class="editor-toolbar__divider" aria-hidden="true"></span>
+
+      <div class="editor-toolbar__group">
+        <div class="toolbar-anchor">
+          <button
+            type="button"
+            class="toolbar-btn toolbar-btn--icon"
+            [class.toolbar-btn--active]="isMenuOpen('insert')"
+            [attr.title]="buttonTitle('More insert actions', undefined, '➕')"
+            (pointerdown)="preserveToolbarSelection($event)"
+            (mousedown)="preserveToolbarSelection($event)"
+            (click)="openMenu('insert')"
+          >
+            <span class="toolbar-icon" aria-hidden="true">
+              <svg class="toolbar-svg" [attr.viewBox]="toolbarIcons.plus.viewBox" focusable="false">
+                <path *ngFor="let path of toolbarIcons.plus.paths" [attr.d]="path"></path>
+              </svg>
+            </span>
+          </button>
+          <div class="toolbar-popover toolbar-popover--menu" *ngIf="isMenuOpen('insert')">
+            <button type="button" class="toolbar-menu-item" *ngFor="let option of codeBlockInsertOptions" [attr.title]="option.label + ' (' + option.slash + ')'" (click)="insertCodeBlock(option.langId)">
+              <span class="toolbar-glyph toolbar-glyph--menu" aria-hidden="true">&lt;/&gt;</span>
+              <span>{{ option.label }}</span>
+              <span class="toolbar-menu-shortcut">{{ option.slash }}</span>
+            </button>
+            <button *ngIf="isMobileToolbar" type="button" class="toolbar-menu-item" [attr.title]="'Blockquote'" (click)="toggleBlockquote()">
+              <span class="toolbar-icon" aria-hidden="true">
+                <svg class="toolbar-svg" [attr.viewBox]="toolbarIcons.blockquote.viewBox" focusable="false">
+                  <path *ngFor="let path of toolbarIcons.blockquote.paths" [attr.d]="path"></path>
+                </svg>
+              </span>
+              <span>Blockquote</span>
+            </button>
+            <button type="button" class="toolbar-menu-item" [attr.title]="'Horizontal rule (/hr)'" (click)="setHorizontalRule()">
+              <span class="toolbar-icon" aria-hidden="true">
+                <svg class="toolbar-svg" [attr.viewBox]="toolbarIcons.rule.viewBox" focusable="false">
+                  <path *ngFor="let path of toolbarIcons.rule.paths" [attr.d]="path"></path>
+                </svg>
+              </span>
+              <span>Horizontal rule</span>
+              <span class="toolbar-menu-shortcut">/hr</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <span class="editor-toolbar__divider" aria-hidden="true"></span>
+
+      <div class="editor-toolbar__group">
+        <button type="button" class="toolbar-btn toolbar-btn--icon toolbar-btn--desktop-only" [class.toolbar-btn--active]="isActive('blockquote')" [attr.title]="buttonTitle('Blockquote', undefined, '❝')" (click)="toggleBlockquote()">
+          <span class="toolbar-icon" aria-hidden="true">
+            <svg class="toolbar-svg" [attr.viewBox]="toolbarIcons.blockquote.viewBox" focusable="false">
+              <path *ngFor="let path of toolbarIcons.blockquote.paths" [attr.d]="path"></path>
+            </svg>
+          </span>
+        </button>
+        <button type="button" class="toolbar-btn toolbar-btn--icon toolbar-btn--desktop-only" [attr.title]="buttonTitle('Horizontal rule', undefined, '➖')" (click)="setHorizontalRule()">
+          <span class="toolbar-icon" aria-hidden="true">
+            <svg class="toolbar-svg" [attr.viewBox]="toolbarIcons.rule.viewBox" focusable="false">
+              <path *ngFor="let path of toolbarIcons.rule.paths" [attr.d]="path"></path>
+            </svg>
+          </span>
+        </button>
+        <button type="button" class="toolbar-btn toolbar-btn--icon toolbar-btn--desktop-only" [attr.title]="buttonTitle('Undo', 'Mod+Z', '↩️')" (click)="undo()">
+          <span class="toolbar-icon" aria-hidden="true">
+            <svg class="toolbar-svg" [attr.viewBox]="toolbarIcons.undo.viewBox" focusable="false">
+              <path *ngFor="let path of toolbarIcons.undo.paths" [attr.d]="path"></path>
+            </svg>
+          </span>
+        </button>
+        <button type="button" class="toolbar-btn toolbar-btn--icon toolbar-btn--desktop-only" [attr.title]="buttonTitle('Redo', 'Mod+Shift+Z', '↪️')" (click)="redo()">
+          <span class="toolbar-icon" aria-hidden="true">
+            <svg class="toolbar-svg" [attr.viewBox]="toolbarIcons.redo.viewBox" focusable="false">
+              <path *ngFor="let path of toolbarIcons.redo.paths" [attr.d]="path"></path>
+            </svg>
+          </span>
+        </button>
+        <button type="button" class="toolbar-btn toolbar-btn--icon toolbar-btn--danger toolbar-btn--desktop-only" [attr.title]="buttonTitle('Clear draft', undefined, '🗑️')" (click)="clearDraft()">
+          <span class="toolbar-icon" aria-hidden="true">
+            <svg class="toolbar-svg" [attr.viewBox]="toolbarIcons.trash.viewBox" focusable="false">
+              <path *ngFor="let path of toolbarIcons.trash.paths" [attr.d]="path"></path>
+            </svg>
+          </span>
+        </button>
+        <div class="toolbar-anchor toolbar-anchor--mobile-only">
+          <button
+            type="button"
+            class="toolbar-btn toolbar-btn--icon toolbar-btn--with-caret toolbar-btn--mobile-only"
+            [class.toolbar-btn--active]="isMenuOpen('actions')"
+            [attr.title]="buttonTitle('Actions', undefined, '⋯')"
+            (pointerdown)="preserveToolbarSelection($event)"
+            (mousedown)="preserveToolbarSelection($event)"
+            (click)="openMenu('actions')"
+          >
+            <span class="toolbar-glyph" aria-hidden="true">⋯</span>
+            <span class="toolbar-caret" aria-hidden="true">
+              <svg class="toolbar-svg" [attr.viewBox]="toolbarIcons.chevronDown.viewBox" focusable="false">
+                <path *ngFor="let path of toolbarIcons.chevronDown.paths" [attr.d]="path"></path>
+              </svg>
+            </span>
+          </button>
+          <div class="toolbar-popover toolbar-popover--menu" *ngIf="isMenuOpen('actions')">
+            <button type="button" class="toolbar-menu-item" *ngFor="let option of actionOptions" [attr.title]="buttonTitle(option.label, option.shortcut)" (click)="runActionOption(option.action)" [class.toolbar-menu-item--danger]="option.action === 'clearDraft'">
+              <span class="toolbar-icon" aria-hidden="true">
+                <svg class="toolbar-svg" [attr.viewBox]="toolbarIcons[actionOptionIcon(option.action)].viewBox" focusable="false">
+                  <path *ngFor="let path of toolbarIcons[actionOptionIcon(option.action)].paths" [attr.d]="path"></path>
+                </svg>
+              </span>
+              <span>{{ option.label }}</span>
+              <span class="toolbar-menu-shortcut" *ngIf="!isMobileToolbar && option.shortcut">{{ displayShortcut(option.shortcut) }}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="editor-wrapper">
+      <div #contentEditorElement class="editor"></div>
+    </div>
+  </div>
+
+  <div class="intro" *ngIf="content === null">
+    <p>Something went wrong!</p>
+  </div>
+</div>

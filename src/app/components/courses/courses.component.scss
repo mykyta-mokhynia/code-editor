@@ -1,0 +1,671 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1; // ВАЖНО: компонент должен расширяться в родителе
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  min-height: 0; // ВАЖНО: позволяет внутреннему контенту сжиматься/скроллиться
+  box-sizing: border-box;
+  background: var(--bg-main);
+  transition: background 0.3s ease;
+}
+
+.courses-wrapper {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow-y: auto; // Теперь скроллится вся обертка
+  overflow-x: hidden;
+  position: relative;
+  background: var(--bg-main);
+  box-sizing: border-box;
+
+  // Кастомный скроллбар как в Levels
+  &::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: var(--bg-surface);
+    border-radius: 4px;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: var(--border-soft);
+    border-radius: 4px;
+
+    &:hover {
+      background: var(--bg-hover);
+    }
+  }
+}
+
+.cards-container {
+  padding: 24px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 400px));
+  grid-auto-rows: min-content;
+  gap: 24px;
+  width: 100%;
+  box-sizing: border-box;
+  justify-content: center;
+  align-content: start;
+  flex-shrink: 0; // Не даем гриду сжиматься внутри скролл-контейнера
+
+  @media (min-width: 1400px) {
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+
+  @media (min-width: 768px) and (max-width: 1399px) {
+    grid-template-columns: repeat(auto-fill, minmax(320px, 400px));
+    justify-content: center;
+  }
+
+  @media (max-width: 767px) {
+    grid-template-columns: 1fr;
+    padding: 16px;
+    gap: 16px;
+    justify-content: stretch;
+  }
+}
+
+.no-courses {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 80px 24px;
+  color: var(--text-muted);
+
+  .no-courses-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+
+    .material-icons {
+      font-size: 64px;
+      opacity: 0.2;
+    }
+  }
+
+  p {
+    margin: 0;
+    font-size: 1.2rem;
+    font-weight: 500;
+  }
+
+  .link-btn {
+    background: none;
+    border: none;
+    color: var(--brand-accent);
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    text-decoration: underline;
+
+    &:hover {
+      opacity: 0.8;
+    }
+  }
+}
+
+.card {
+  width: 100%;
+  max-width: 500px;
+  padding: 24px;
+  border-radius: 12px;
+  background: var(--bg-card);
+  color: var(--text-main);
+  border: 1px solid var(--border-soft);
+  box-shadow: 0 2px 8px var(--card-shadow);
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+  margin: 0 auto;
+  transition: all 0.3s ease;
+  flex-shrink: 0; // Предотвращает сжатие самой карточки во Flex-контейнере
+  display: flex;
+  flex-direction: column;
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 16px var(--card-shadow);
+      border-color: var(--border-soft);
+      background: var(--bg-hover);
+    }
+  }
+
+  @media (max-width: 767px) {
+    max-width: 100%;
+  }
+}
+
+.card-content {
+  position: relative;
+  z-index: 2;
+}
+
+.card-title-block {
+  margin-bottom: 16px;
+
+  h3 {
+    font-size: 22px;
+    font-weight: 600;
+    margin: 0;
+    line-height: 1.3;
+    color: var(--text-main);
+    transition: color 0.3s ease;
+  }
+}
+
+.difficulty-block {
+  margin-bottom: 12px;
+  font-size: 14px;
+  color: var(--text-muted);
+  transition: color 0.3s ease;
+
+  .difficulty-label {
+    color: var(--text-muted);
+  }
+
+  .star {
+    color: #ffb800;
+    font-size: 18px;
+    margin-left: 4px;
+  }
+}
+
+.progress-block {
+  margin-bottom: 0;
+
+  .progress-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 14px;
+    margin-bottom: 10px;
+    color: var(--text-muted);
+    transition: color 0.3s ease;
+
+    .progress-value {
+      font-weight: 600;
+      color: var(--progress-main);
+      font-size: 16px;
+    }
+  }
+}
+
+.progress-bar-container {
+  width: 100%;
+
+  .progress-bar-bg {
+    width: 100%;
+    height: 8px;
+    background: var(--progress-track);
+    border-radius: 4px;
+    overflow: hidden;
+
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg,
+          var(--progress-main),
+          var(--progress-soft));
+      border-radius: 4px;
+      transition: width 0.5s ease;
+    }
+  }
+}
+
+.favorite-checkbox {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  z-index: 3;
+  padding: 0;
+  opacity: 0;
+  pointer-events: auto;
+
+  &+.heart-svg {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    width: 32px;
+    height: 32px;
+    cursor: pointer;
+    z-index: 2;
+    pointer-events: none;
+
+    .heart-path {
+      fill: var(--text-muted);
+      transition: fill 0.3s ease;
+    }
+
+    .pink-heart {
+      fill: #ff6b9d;
+      opacity: 0;
+      transform: scale(0);
+      transform-origin: center;
+      transition: all 0.3s ease;
+    }
+  }
+
+  &:checked+.heart-svg {
+    .heart-path {
+      fill: transparent;
+    }
+
+    .pink-heart {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover+.heart-svg {
+      transform: scale(1.1);
+    }
+  }
+}
+
+/* Modal Styles */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100dvh;
+  background: var(--modal-overlay);
+  backdrop-filter: blur(8px);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000;
+  animation: fadeIn 0.3s ease;
+  transition: background-color 0.3s ease;
+  padding: 0;
+  margin: 0;
+
+  @media (max-width: 768px) {
+    // На мобильных убираем blur, делаем overlay на весь экран без отступов
+    height: 100dvh; // Используем dynamic viewport height
+    backdrop-filter: none;
+    background: var(--bg-main);
+    align-items: stretch;
+    justify-content: stretch;
+    padding: 0;
+    margin: 0;
+  }
+}
+
+.modal-content {
+  position: relative;
+  background: var(--bg-main);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: slideIn 0.3s ease;
+  transition: background-color 0.3s ease;
+  border-radius: 16px;
+  max-width: 90vw;
+  max-height: 90vh;
+  width: 600px;
+  box-shadow: 0 20px 40px -12px var(--card-shadow);
+  border: 1px solid var(--border-soft);
+  margin: 0;
+  padding: 0;
+
+  @media (max-width: 768px) {
+    width: 100%;
+    height: 100%;
+    max-width: 100%;
+    max-height: 100%;
+    border-radius: 0;
+    border: none;
+    box-shadow: none;
+    // Убираем все отступы и margins
+    margin: 0;
+    padding: 0;
+    // Растягиваем на весь overlay
+    flex: 1;
+  }
+}
+
+.modal-header {
+  padding: 30px 40px;
+  padding-bottom: 0;
+  background: var(--bg-surface);
+  border-bottom: none;
+  transition: all 0.3s ease;
+  flex-shrink: 0;
+  position: relative;
+
+  @media (max-width: 768px) {
+    padding: 20px 24px;
+    padding-top: max(20px, env(safe-area-inset-top, 0px));
+    padding-bottom: 0;
+  }
+}
+
+.header-content {
+  width: 100%;
+}
+
+.modal-body {
+  flex: 1;
+  padding: 40px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+  color: var(--text-main);
+  transition: color 0.3s ease;
+
+  @media (max-width: 768px) {
+    padding: 30px 24px;
+    // Отступ снизу для фиксированной кнопки (высота кнопки + padding + safe-area)
+    padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px) + 20px);
+    gap: 30px;
+  }
+}
+
+.close-button {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  background: transparent;
+  border: none;
+  color: var(--text-main);
+  font-size: 36px;
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.3s ease;
+  z-index: 10;
+  line-height: 1;
+  text-shadow: 0 2px 8px rgba(255, 255, 255, 0.8);
+  padding: 8px;
+
+  [data-theme="dark"] & {
+    text-shadow: 0 2px 8px rgba(255, 255, 255, 0.9);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      transform: scale(1.1);
+      text-shadow: 0 2px 12px rgba(255, 255, 255, 1);
+    }
+  }
+
+  &:active {
+    transform: scale(0.95);
+  }
+
+  @media (max-width: 768px) {
+    top: max(16px, env(safe-area-inset-top, 0px));
+    right: 16px;
+    font-size: 32px;
+    padding: 6px;
+  }
+}
+
+.course-title {
+  font-size: 32px;
+  font-weight: 700;
+  margin: 0 0 20px 0;
+  color: var(--text-main);
+  line-height: 1.2;
+  transition: color 0.3s ease;
+
+  @media (max-width: 768px) {
+    font-size: 28px;
+    margin-bottom: 16px;
+  }
+}
+
+.course-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 32px;
+  margin-top: 12px;
+  margin-bottom: 32px;
+  flex-wrap: wrap;
+
+  @media (max-width: 768px) {
+    gap: 20px;
+    margin-top: 10px;
+    margin-bottom: 28px;
+  }
+}
+
+.difficulty-block {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 16px;
+  color: var(--text-muted);
+  transition: color 0.3s ease;
+  line-height: 1.5;
+
+  .difficulty-label {
+    color: var(--text-muted);
+    font-weight: 500;
+  }
+
+  .star {
+    color: #ffb800;
+    font-size: 20px;
+    line-height: 1;
+    vertical-align: middle;
+  }
+}
+
+.progress-info {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 16px;
+  color: var(--text-muted);
+  transition: color 0.3s ease;
+  line-height: 1.5;
+
+  .progress-label {
+    color: var(--text-muted);
+    font-weight: 500;
+  }
+
+  .progress-value {
+    font-weight: 600;
+    color: var(--progress-main);
+    font-size: 18px;
+  }
+}
+
+// Прогресс-бар только в модальном окне
+.modal-header .progress-bar-container {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  margin-top: 20px;
+
+  @media (max-width: 768px) {
+    margin-top: 16px;
+  }
+
+  .progress-bar-bg {
+    width: 100%;
+    height: 12px;
+    background: var(--progress-track);
+    border-radius: 0;
+    overflow: hidden;
+
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg,
+          var(--progress-main),
+          var(--progress-soft));
+      border-radius: 0;
+      transition: width 0.5s ease;
+    }
+  }
+}
+
+.description-section {
+  max-width: 1200px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.description-title {
+  font-size: 22px;
+  font-weight: 600;
+  margin: 0 0 16px 0;
+  color: var(--text-main);
+  transition: color 0.3s ease;
+
+  @media (max-width: 768px) {
+    font-size: 20px;
+    margin-bottom: 12px;
+  }
+}
+
+.course-description {
+  font-size: 16px;
+  line-height: 1.7;
+  color: var(--text-muted);
+  margin: 0;
+  padding: 0;
+  transition: color 0.3s ease;
+
+  @media (max-width: 768px) {
+    font-size: 15px;
+    line-height: 1.6;
+  }
+}
+
+.action-section {
+  width: 100%;
+  padding: 16px 20px 20px;
+  border-top: 1px solid var(--border-soft);
+  transition: border-color 0.3s ease;
+  flex-shrink: 0;
+  background: var(--bg-surface);
+  z-index: 10;
+  display: flex;
+  justify-content: flex-end;
+
+  @media (max-width: 768px) {
+    // Фиксированная позиция внизу на мобильных
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding: 10px 16px calc(env(safe-area-inset-bottom, 0px) + 10px);
+    // Тень для визуального отделения от контента
+    box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.1);
+
+    [data-theme="dark"] & {
+      box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.3);
+    }
+  }
+}
+
+.start-button {
+  width: min(100%, 280px);
+  padding: 14px 20px;
+  background: linear-gradient(90deg,
+      var(--brand-main),
+      var(--brand-accent));
+  border: 1px solid transparent;
+  border-radius: 12px;
+  color: var(--text-invert);
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 8px 18px rgba(91, 45, 139, 0.28);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+
+  .start-button-label {
+    line-height: 1;
+    letter-spacing: 0.2px;
+  }
+
+  .start-button-icon {
+    line-height: 1;
+    font-size: 20px;
+    transition: transform 0.25s ease;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 22px rgba(91, 45, 139, 0.34);
+      background: linear-gradient(90deg,
+          var(--brand-accent),
+          var(--brand-main));
+
+      .start-button-icon {
+        transform: translateX(3px);
+      }
+    }
+  }
+
+  &:active {
+    transform: translateY(0);
+    box-shadow: 0 5px 12px rgba(91, 45, 139, 0.22);
+  }
+
+  @media (max-width: 768px) {
+    width: 100%;
+    padding: 15px 18px;
+    font-size: 16px;
+    min-height: 52px; // Минимальная высота для удобства нажатия
+    border-radius: 10px;
+  }
+}
+
+/* Modal Animations */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

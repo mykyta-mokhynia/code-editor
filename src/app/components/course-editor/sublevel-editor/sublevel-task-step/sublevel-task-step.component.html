@@ -1,0 +1,52 @@
+<div class="task-step" *ngIf="subLevel">
+  <div class="task-panels">
+    <section class="instructions-panel">
+      <header>
+        <h3>Task Instructions</h3>
+        <p class="subtitle">Describe the goal for this sub-level in one to three short sentences.</p>
+      </header>
+
+      <textarea
+        class="instructions-input"
+        rows="6"
+        [attr.maxLength]="maxInstructionLength"
+        placeholder="Write short instructions for this sub-level..."
+        [(ngModel)]="instructionsValue"
+        (ngModelChange)="onInstructionsChange($event)"
+        (blur)="ensureChangesSaved()">
+      </textarea>
+
+      <div class="instructions-footer">
+        <span class="char-count">{{ instructionsCharCount }} / {{ maxInstructionLength }}</span>
+      </div>
+    </section>
+
+    <section class="validation-panel">
+      <header>
+        <h3>Validation Rules</h3>
+        <p class="subtitle">Choose how strictly the reviewer compares the learner output to the reference result.</p>
+      </header>
+
+      <div class="rules-list">
+        <label
+          class="rule-toggle"
+          *ngFor="let option of validationOptions">
+          <div class="toggle-control">
+            <input
+              type="checkbox"
+              [checked]="getValidationValue(option.key)"
+              (change)="onValidationToggle(option.key, $event)"
+            />
+            <span class="label">{{ option.label }}</span>
+          </div>
+          <span class="tooltip-icon" tabindex="0">
+            ?
+            <span class="tooltip-content">
+              {{ option.description }}
+            </span>
+          </span>
+        </label>
+      </div>
+    </section>
+  </div>
+</div>

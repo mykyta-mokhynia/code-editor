@@ -1,0 +1,116 @@
+<div class="result-container">
+  <!-- Top: Display area (always visible) -->
+  <div class="display-area">
+    <div *ngIf="!isReady" class="loader-overlay">
+      <div class="premium-loader"></div>
+      <span>Initializing preview...</span>
+    </div>
+
+    <div class="preview-container" *ngIf="isReady">
+      <div class="fatal-error-overlay" *ngIf="hasFatalValidationError">
+        <div class="error-msg-container">
+          <span class="icon">🔍</span>
+          <h2>Oops! Structure issue</h2>
+          <p>We can't render the preview because of syntax errors. Let's fix those first!</p>
+          <button (click)="switchTab('terminal')" class="switch-terminal-btn">Open Terminal</button>
+        </div>
+      </div>
+
+      <button class="showcase-toggle-btn" *ngIf="!hasFatalValidationError" (click)="onToggleShowcase()"
+        [title]="showcaseMode ? 'Exit Showcase' : 'Showcase Mode'">
+        <svg *ngIf="!showcaseMode" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"
+          fill="currentColor">
+          <path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z" />
+        </svg>
+        <svg *ngIf="showcaseMode" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"
+          fill="currentColor">
+          <path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z" />
+        </svg>
+      </button>
+
+      <iframe *ngIf="!hasFatalValidationError" [src]="iframeSrc" sandbox="allow-scripts allow-same-origin"
+        class="preview-iframe"></iframe>
+    </div>
+  </div>
+
+  <!-- Bottom: Diagnostics Panel -->
+  <div class="resize-handle" (mousedown)="startResize($event)" (touchstart)="startResize($event)">
+    <div class="handle-bar"></div>
+  </div>
+
+  <div class="diagnostics-panel" *ngIf="!showcaseMode" [style.height.px]="panelHeight">
+    <div class="diagnostics-tabs">
+      <button (click)="switchTab('terminal')" [class.active]="activeTab === 'terminal'">
+        Terminal
+        <span class="badge" *ngIf="validationResponse?.errors?.length">{{ validationResponse?.errors?.length }}</span>
+      </button>
+      <button (click)="switchTab('console')" [class.active]="activeTab === 'console'">
+        Console
+        <span class="badge" *ngIf="logs.length">{{ logs.length }}</span>
+      </button>
+    </div>
+
+    <div class="diagnostics-content">
+      <!-- Terminal Tab Content (Errors) -->
+      <div class="terminal-content" [hidden]="activeTab !== 'terminal'">
+        <div class="validation-panel" *ngIf="validationResponse">
+          <div class="panel-header" [class.passed]="validationResponse.passed">
+            <span class="status-icon">{{ validationResponse.passed ? '✨' : '⚠️' }}</span>
+            <span class="status-text">{{ validationResponse.passed ? 'Ready to Deploy' : 'Issues Detected' }}</span>
+            <span class="duration" *ngIf="validationResponse.meta.durationMs">
+              {{ validationResponse.meta.durationMs }}ms
+            </span>
+          </div>
+
+          <div class="errors-list">
+            <div class="error-item" *ngFor="let error of validationResponse.errors"
+              [ngClass]="getErrorClass(error.type)">
+              <div class="error-meta">
+                <div class="meta-left">
+                  <span class="error-label">{{ getErrorLabel(error.type) }}</span>
+                  <span class="category-tag" *ngIf="error.category" [ngClass]="error.category">
+                    {{ error.category }}
+                  </span>
+                </div>
+                <span class="stroke-num" *ngIf="error.strokeNum !== null">L{{ error.strokeNum + 1 }}</span>
+              </div>
+              <div class="error-text">{{ error.text }}</div>
+
+              <div class="error-hint" *ngIf="error.hint">
+                <span class="hint-icon">💡</span>
+                <span class="hint-text">{{ error.hint }}</span>
+              </div>
+
+              <div class="diff-view" *ngIf="error.expected || error.actual">
+                <div class="expected" *ngIf="error.expected"><code>{{ error.expected }}</code></div>
+                <div class="actual" *ngIf="error.actual"><code>{{ error.actual }}</code></div>
+              </div>
+            </div>
+
+            <div class="success-message" *ngIf="validationResponse.passed && validationResponse.errors.length === 0">
+              <div class="message">🚀 All requirements met! Excellent code quality.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="no-validation" *ngIf="!validationResponse">
+          <p>Waiting for validation...</p>
+        </div>
+      </div>
+
+      <!-- Console Tab Content (Logs) -->
+      <div class="console-content" [hidden]="activeTab !== 'console'">
+        <div class="terminal-body">
+          <div class="terminal-line" *ngFor="let log of logs" [ngClass]="log.type">
+            <span class="timestamp">{{ log.timestamp }}</span>
+            <span class="prefix" [ngClass]="log.type">{{ log.type }}</span>
+            <span class="message">{{ log.message }}</span>
+          </div>
+          <div class="empty" *ngIf="logs.length === 0">
+            No active output detected.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

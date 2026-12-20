@@ -1,0 +1,81 @@
+<div class="leaderboard-page">
+  <div *ngIf="loading" class="leaderboard-scroll">
+    <p class="state-text">Loading leaderboard...</p>
+  </div>
+
+  <div *ngIf="!loading" class="leaderboard-scroll">
+    <ng-container *ngIf="!error; else errorState">
+      <ng-container *ngIf="leaderboard.length; else emptyState">
+        <section class="podium" *ngIf="podiumEntries.length">
+          <div class="podium-grid">
+            <article
+              *ngFor="let entry of podiumEntries; trackBy: trackByUserId"
+              class="podium-item"
+              [class.me]="isCurrentUser(entry.userId)"
+              [class.rank-1]="entry.rank === 1"
+              [class.rank-2]="entry.rank === 2"
+              [class.rank-3]="entry.rank === 3">
+              <div class="podium-user">
+                <div
+                  class="avatar-orbit"
+                  [class.orbit-gold]="entry.rank === 1"
+                  [class.orbit-silver]="entry.rank === 2"
+                  [class.orbit-bronze]="entry.rank === 3">
+                  <app-initials-avatar
+                    [displayName]="entry.nickname"
+                    [seed]="entry.userId"
+                    [size]="46">
+                  </app-initials-avatar>
+                  <span class="orbit-rank-badge">{{ entry.rank }}</span>
+                </div>
+                <strong>{{ entry.nickname }}</strong>
+              </div>
+
+              <div class="points">
+                <span class="points-icon" aria-hidden="true">✦</span>
+                <strong>{{ entry.points }}</strong>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section class="ranking-list">
+          <div class="ranking-top-spacer"></div>
+          <div class="rows">
+            <article
+              *ngFor="let entry of listEntries; trackBy: trackByUserId"
+              class="leaderboard-row"
+              [class.me]="isCurrentUser(entry.userId)">
+              <span class="rank-cell">{{ getRankLabel(entry.rank) }}</span>
+
+              <app-initials-avatar
+                class="avatar"
+                [displayName]="entry.nickname"
+                [seed]="entry.userId"
+                [size]="34">
+              </app-initials-avatar>
+
+              <div class="name-cell">
+                <strong>{{ entry.nickname }}</strong>
+                <small *ngIf="isCurrentUser(entry.userId)">You</small>
+              </div>
+
+              <div class="points">
+                <span class="points-icon" aria-hidden="true">✦</span>
+                <strong>{{ entry.points }}</strong>
+              </div>
+            </article>
+          </div>
+        </section>
+      </ng-container>
+    </ng-container>
+  </div>
+</div>
+
+<ng-template #emptyState>
+  <p class="state-text">No ranked users yet.</p>
+</ng-template>
+
+<ng-template #errorState>
+  <p class="state-text">{{ error }}</p>
+</ng-template>

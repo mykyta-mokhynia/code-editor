@@ -1,0 +1,109 @@
+<div class="code-editor" [class.is-dragging]="isEditorDrag" [class.from-palette]="dragOriginIsPalette" [class.code-editor--text-mode]="textMode" cdkDropListGroup>
+  <div class="code-container-scroll swiper-no-swiping" #scrollContainer cdkDropList id="editorDropList"
+    [cdkDropListData]="visibleStrokes" [cdkDropListSortingDisabled]="dragOriginIsPalette"
+    (cdkDropListDropped)="onEditorDrop($event)" (cdkDropListEntered)="onEditorDragEntered()">
+    <div class="code-container">
+      <ng-container *ngFor="let stroke of visibleStrokes; let i = index; trackBy: trackById">
+        <div class="stroke-row" *ngIf="!isHiddenDuringDrag(stroke.id)">
+          <span class="line-number">{{ getLineNumber(stroke, i) }}</span>
+          <div class="stroke-item" cdkDrag [cdkDragDisabled]="textMode || stroke.type === StrokeType.CLOSE"
+            [cdkDragData]="stroke" [cdkDragStartDelay]="0" (cdkDragStarted)="onDragStarted(stroke)"
+            (cdkDragEnded)="onDragEnded()"
+            [class.collapsible]="stroke.type === StrokeType.OPEN || stroke.type === StrokeType.SELF"
+            [class.collapsed]="isCollapsed(stroke)" [class.active]="isLineActive(stroke.id)"
+            (pointerdown)="onStrokeItemPointerDown($event, stroke)" (mousedown)="onStrokeItemMouseDown($event, stroke)">
+            <div class="code-line-content" [class.text-mode-clickable]="textMode"
+              (click)="!textMode && setActiveLine(stroke, $event)"
+              (mousedown)="textMode ? setActiveLine(stroke, $event) : null">
+              <span *ngIf="!textMode" class="stroke-text" [style.paddingLeft.px]="12 + (stroke.depth ?? 0) * 20"
+                [innerHTML]="stroke.text | highlight: codingLangId"></span>
+              <div *ngIf="textMode" class="text-mode-container">
+                <!-- Overlay для подсветки синтаксиса -->
+                <span class="stroke-text-overlay" [style.paddingLeft.px]="12 + (stroke.depth ?? 0) * 20"
+                  [innerHTML]="getHighlightOverlay(stroke)" [attr.data-stroke-id]="stroke.id"></span>
+                <!-- Contenteditable для редактирования (plain text) -->
+                <span class="stroke-text text-mode" [style.paddingLeft.px]="12 + (stroke.depth ?? 0) * 20"
+                  contenteditable="true" spellcheck="false" [attr.data-stroke-id]="stroke.id"
+                  [attr.data-focus-state]="isStrokeFocused(stroke.id) ? 'focused' : 'unfocused'"
+                  (focus)="onTextModeFocus(stroke, $event)" (blur)="onTextModeBlur(stroke, $event)"
+                  (keydown)="onTextModeKeydown($event, stroke)" (input)="onTextModeInput($event, stroke)"
+                  (paste)="onTextModePaste($event, stroke)"></span>
+              </div>
+
+              <!-- Action buttons inline with content -->
+              <span class="action-buttons-inline"
+                *ngIf="!textMode && stroke.type !== StrokeType.CLOSE && isLineActive(stroke.id)">
+                <!-- Edit button (pencil) -->
+                <button class="action-btn edit-btn" (click)="editStroke(stroke); $event.stopPropagation()" title="Edit">
+                  ✏️
+                </button>
+
+                <!-- Collapse/Expand button -->
+                <button class="action-btn collapse-btn" (click)="toggleCollapse(stroke); $event.stopPropagation()"
+                  [title]="getCollapseButtonTitle(stroke)"
+                  *ngIf="stroke.type === StrokeType.OPEN || stroke.type === StrokeType.SELF">
+                  {{ getCollapseButtonIcon(stroke) }}
+                </button>
+
+                <!-- Delete button - скрываем на collapsed строках -->
+                <button class="action-btn delete-btn" (click)="deleteStroke(stroke); $event.stopPropagation()"
+                  title="Delete" *ngIf="!isCollapsed(stroke)">
+                  ❌
+                </button>
+              </span>
+            </div>
+
+            <ng-template cdkDragPreview>
+              <div class="stroke-drag-preview">
+                <span class="stroke-text" [innerHTML]="getDragPreviewText(stroke) | highlight: codingLangId"></span>
+              </div>
+            </ng-template>
+          </div>
+        </div>
+      </ng-container>
+
+      <!-- Spacer always present to avoid layout shifts during drag -->
+      <div class="code-drop-spacer" [class.active-palette]="dragOriginIsPalette">
+        <div class="stroke-row placeholder-row">
+          <span class="line-number">{{ getDropLineNumber() }}</span>
+          <div class="stroke-item placeholder-item"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="code-available-container" [class.hidden-in-text-mode]="textMode">
+    <div class="available-blocks-header">
+      <div class="available-blocks-title">Available Blocks</div>
+      <input type="text" class="search-input" placeholder="Search..." [(ngModel)]="searchQuery"
+        (input)="onSearchChange()" />
+    </div>
+    <div class="available-blocks-list swiper-no-swiping" cdkDropList id="availableDropList"
+      [cdkDropListData]="filteredBlocks" [cdkDropListSortingDisabled]="true"
+      (cdkDropListDropped)="onAvailableDrop($event)">
+      <div *ngFor="let block of filteredBlocks; trackBy: trackByTagName" class="available-block-item swiper-no-swiping"
+        cdkDrag [cdkDragDisabled]="!block.isAvailable" [cdkDragData]="block" cdkDragHandle
+        (cdkDragStarted)="onPaletteDragStarted(block)" (cdkDragEnded)="onPaletteDragEnded()"
+        [class.available]="block.isAvailable" [class.used-up]="!block.isAvailable">
+        <div class="drag-handle swiper-no-swiping">
+          <span class="block-preview"
+            [innerHTML]="getBlockPreviewText(block) | highlight: getBlockPreviewLang(block)"></span>
+        </div>
+        <div class="block-meta">
+          <span class="block-count" *ngIf="block.maxCount > 0">
+            {{ block.currentCount }} / {{ block.maxCount }}
+          </span>
+          <span class="block-count unlimited" *ngIf="block.maxCount === 0">
+            Unlimited
+          </span>
+        </div>
+
+        <ng-template cdkDragPreview>
+          <div class="stroke-drag-preview">
+            <span class="stroke-text">{{ block.displayName }}</span>
+          </div>
+        </ng-template>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- Edit modal is opened via MatDialog to escape parent clipping -->

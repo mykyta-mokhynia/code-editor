@@ -1,0 +1,514 @@
+/*
+ * App Global CSS
+ * ----------------------------------------------------------------------------
+ * Put style rules here that you want to apply globally. These styles are for
+ * the entire app and not just one component. Additionally, this file can be
+ * used as an entry point to import other CSS/Sass files to be included in the
+ * output CSS.
+ * For more information on global stylesheets, visit the documentation:
+ * https://ionicframework.com/docs/layout/global-stylesheets
+ */
+
+/* Core CSS required for Ionic components to work properly */
+@import "@ionic/angular/css/core.css";
+
+/* Basic CSS for apps built with Ionic */
+@import "@ionic/angular/css/normalize.css";
+@import "@ionic/angular/css/structure.css";
+@import "@ionic/angular/css/typography.css";
+@import "@ionic/angular/css/display.css";
+
+/* Optional CSS utils that can be commented out */
+@import "@ionic/angular/css/padding.css";
+@import "@ionic/angular/css/float-elements.css";
+@import "@ionic/angular/css/text-alignment.css";
+@import "@ionic/angular/css/text-transformation.css";
+@import "@ionic/angular/css/flex-utils.css";
+
+/**
+ * Ionic Dark Mode
+ * -----------------------------------------------------
+ * For more info, please see:
+ * https://ionicframework.com/docs/theming/dark-mode
+ */
+
+/* @import "@ionic/angular/css/palettes/dark.always.css"; */
+/* @import "@ionic/angular/css/palettes/dark.class.css"; */
+@import "@ionic/angular/css/palettes/dark.system.css";
+
+/* =========================
+   DARK THEME (default)
+   ========================= */
+:root[data-theme='dark'],
+:root:not([data-theme]) {
+  /* backgrounds */
+  --bg-main: #0F1117;
+  --bg-surface: #161925;
+  --bg-card: #1D2030;
+  --bg-hover: #252846;
+
+  /* text */
+  --text-main: #EDEDF5;
+  --text-muted: #9AA0C3;
+  --text-invert: #0F1117;
+
+  /* brand (purple) */
+  --brand-main: #5B2D8B;
+  /* логотип */
+  --brand-accent: #7C4DFF;
+
+  /* progress (purple) */
+  --progress-main: #5B3DC7;
+  /* основной - более темный для темной темы */
+  --progress-soft: #6B4DD9;
+  --progress-track: #1E293B;
+
+  /* ui */
+  --border-soft: #2C3050;
+  --focus-ring: rgba(124, 77, 255, 0.45);
+
+  /* Legacy aliases for backward compatibility */
+  --bg-primary: var(--bg-main);
+  --bg-secondary: var(--bg-surface);
+  --bg-tertiary: var(--bg-card);
+  --text-primary: var(--text-main);
+  --text-secondary: var(--text-muted);
+  --text-tertiary: var(--text-muted);
+  --border-color: var(--border-soft);
+  --card-bg: var(--bg-card);
+  --card-shadow: rgba(0, 0, 0, 0.4);
+  --nav-bg: var(--bg-main);
+  --menu-bg: var(--bg-surface);
+  --hover-bg: var(--bg-hover);
+  --link-hover: var(--brand-accent);
+  --progress-bg: var(--progress-track);
+  --progress-fill: var(--progress-soft);
+  --modal-overlay: rgba(0, 0, 0, 0.75);
+  --primary-color: var(--brand-main);
+  --accent-color: var(--brand-accent);
+  --brand-soft: var(--brand-accent);
+  --brand-glow: #8F6BFF;
+  --scrollbar-track: #141826;
+  --scrollbar-thumb: #353b58;
+  --scrollbar-thumb-hover: #49507a;
+}
+
+/* =========================
+   LIGHT THEME
+   ========================= */
+:root[data-theme='light'] {
+  /* backgrounds */
+  --bg-main: #F6F4FA;
+  --bg-surface: #FFFFFF;
+  --bg-card: #FFFFFF;
+  --bg-hover: #F0EDFA;
+
+  /* text */
+  --text-main: #1A1A24;
+  --text-muted: #6E6E85;
+  --text-invert: #FFFFFF;
+
+  /* brand (purple) */
+  --brand-main: #5B2D8B;
+  --brand-accent: #7C4DFF;
+
+  /* progress (purple) */
+  --progress-main: #7C4DFF;
+  --progress-soft: #8F6BFF;
+  --progress-track: #E5E7EB;
+
+  /* ui */
+  --border-soft: #E0DDF0;
+  --focus-ring: rgba(124, 77, 255, 0.35);
+
+  /* Legacy aliases for backward compatibility */
+  --bg-primary: var(--bg-main);
+  --bg-secondary: var(--bg-surface);
+  --bg-tertiary: var(--bg-hover);
+  --text-primary: var(--text-main);
+  --text-secondary: var(--text-muted);
+  --text-tertiary: var(--text-muted);
+  --border-color: var(--border-soft);
+  --card-bg: var(--bg-card);
+  --card-shadow: rgba(0, 0, 0, 0.08);
+  --nav-bg: var(--bg-surface);
+  --menu-bg: var(--bg-surface);
+  --hover-bg: var(--bg-hover);
+  --link-hover: var(--brand-accent);
+  --progress-bg: var(--progress-track);
+  --progress-fill: var(--progress-soft);
+  --modal-overlay: rgba(0, 0, 0, 0.5);
+  --primary-color: var(--brand-main);
+  --accent-color: var(--brand-accent);
+  --brand-soft: var(--brand-accent);
+  --brand-glow: #8F6BFF;
+  --scrollbar-track: #f1f3fb;
+  --scrollbar-thumb: #c7cde4;
+  --scrollbar-thumb-hover: #aeb8d8;
+}
+
+html {
+  /* Для Safari: устанавливаем цвет фона на html для прозрачных панелей */
+  background-color: var(--bg-main);
+  transition: background-color 0.3s ease;
+}
+
+body {
+  background-color: var(--bg-main);
+  color: var(--text-main);
+  transition: background-color 0.3s ease, color 0.3s ease;
+
+  /* Для Safari: поддержка safe-area и прозрачных панелей */
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+
+  /* Для Safari: устанавливаем минимальную высоту с учетом safe-area */
+  min-height: 100dvh;
+  min-height: -webkit-fill-available;
+}
+
+/* Для Safari: поддержка прозрачных панелей через псевдоэлементы */
+@supports (padding: max(0px)) {
+  body {
+    padding-top: max(env(safe-area-inset-top), 0px);
+    padding-bottom: max(env(safe-area-inset-bottom), 0px);
+    padding-left: max(env(safe-area-inset-left), 0px);
+    padding-right: max(env(safe-area-inset-right), 0px);
+  }
+}
+
+/* =========================
+   UNIVERSAL PROGRESS BAR
+   ========================= */
+.progress {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--progress-track);
+  overflow: hidden;
+}
+
+.progress__value {
+  height: 100%;
+  background: linear-gradient(90deg,
+      var(--progress-main),
+      var(--progress-soft));
+  transition: width 0.3s ease;
+}
+
+// CSS переменная для safe-area-inset-bottom (для использования в компонентах)
+:root {
+  --safe-area-inset-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+// Global Loading Page Styles
+.loading-page {
+  width: 100vw !important;
+  height: 100dvh !important;
+  background: var(--bg-primary) !important;
+  display: flex !important;
+  justify-content: center !important;
+  align-items: center !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.loader {
+  width: 130px;
+  height: 170px;
+  position: relative;
+  font-family: inherit;
+}
+
+.loader::before,
+.loader::after {
+  content: "";
+  width: 0;
+  height: 0;
+  position: absolute;
+  bottom: 30px;
+  left: 15px;
+  z-index: 1;
+  border-left: 50px solid transparent;
+  border-right: 50px solid transparent;
+  border-bottom: 20px solid #4a90e2;
+  transform: scale(0);
+  transition: all 0.2s ease;
+}
+
+.loader::after {
+  border-right: 15px solid transparent;
+  border-bottom: 20px solid #357abd;
+}
+
+.loader .getting-there {
+  width: 120%;
+  text-align: center;
+  position: absolute;
+  bottom: 0;
+  left: -7%;
+  font-size: 12px;
+  letter-spacing: 2px;
+  color: white;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.loader .binary {
+  width: 100%;
+  height: 140px;
+  display: block;
+  color: white;
+  position: absolute;
+  top: 0;
+  left: 15px;
+  z-index: 2;
+  overflow: hidden;
+}
+
+.loader .binary::before,
+.loader .binary::after {
+  font-family: "Lato", Arial, sans-serif;
+  font-size: 24px;
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+}
+
+.loader .binary:nth-child(1)::before {
+  content: "0";
+  animation: a 1.1s linear infinite;
+}
+
+.loader .binary:nth-child(1)::after {
+  content: "0";
+  animation: b 1.3s linear infinite;
+}
+
+.loader .binary:nth-child(2)::before {
+  content: "1";
+  animation: c 0.9s linear infinite;
+}
+
+.loader .binary:nth-child(2)::after {
+  content: "1";
+  animation: d 0.7s linear infinite;
+}
+
+.loader.JS_on::before,
+.loader.JS_on::after {
+  transform: scale(1);
+}
+
+@keyframes a {
+  0% {
+    transform: translate(30px, 0) rotate(30deg);
+    opacity: 0;
+  }
+
+  100% {
+    transform: translate(30px, 150px) rotate(-50deg);
+    opacity: 1;
+  }
+}
+
+@keyframes b {
+  0% {
+    transform: translate(50px, 0) rotate(-40deg);
+    opacity: 0;
+  }
+
+  100% {
+    transform: translate(40px, 150px) rotate(80deg);
+    opacity: 1;
+  }
+}
+
+@keyframes c {
+  0% {
+    transform: translate(70px, 0) rotate(10deg);
+    opacity: 0;
+  }
+
+  100% {
+    transform: translate(60px, 150px) rotate(70deg);
+    opacity: 1;
+  }
+}
+
+@keyframes d {
+  0% {
+    transform: translate(30px, 0) rotate(-50deg);
+    opacity: 0;
+  }
+
+  100% {
+    transform: translate(45px, 150px) rotate(30deg);
+    opacity: 1;
+  }
+}
+
+// Адаптивность
+@media (max-width: 768px) {
+  html {
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 480px) {
+  html {
+    font-size: 13px;
+  }
+}
+
+// Custom dialog styles
+::ng-deep .custom-dialog-container {
+  .mat-dialog-container {
+    padding: 0 !important;
+    overflow: hidden;
+    border-radius: 6px;
+    box-shadow: 0 24px 48px rgba(0, 0, 0, 0.6);
+    animation: dialogSlideIn 0.25s ease-out;
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+  }
+}
+
+@keyframes dialogSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+// Mat dialog backdrop
+::ng-deep .cdk-overlay-backdrop {
+  background-color: rgba(0, 0, 0, 0.75) !important;
+  backdrop-filter: blur(4px);
+  animation: backdropFadeIn 0.25s ease-out;
+}
+
+@keyframes backdropFadeIn {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+// Global themed toast styles
+::ng-deep .mat-mdc-snack-bar-container.app-toast {
+  margin-bottom: max(16px, env(safe-area-inset-bottom));
+
+  .mdc-snackbar__surface {
+    background: var(--bg-surface) !important;
+    border: 1px solid var(--border-soft) !important;
+    color: var(--text-main) !important;
+    border-radius: 10px !important;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25) !important;
+  }
+
+  .mdc-snackbar__label {
+    color: var(--text-main) !important;
+  }
+
+  &.success .mdc-snackbar__surface {
+    border-left: 4px solid #38b26b !important;
+    border-color: rgba(56, 178, 107, 0.45) !important;
+    background: linear-gradient(135deg, rgba(56, 178, 107, 0.2), var(--bg-surface)) !important;
+  }
+
+  &.warning .mdc-snackbar__surface {
+    border-left: 4px solid #ffb020 !important;
+    border-color: rgba(255, 176, 32, 0.45) !important;
+    background: linear-gradient(135deg, rgba(255, 176, 32, 0.2), var(--bg-surface)) !important;
+  }
+
+  &.danger .mdc-snackbar__surface {
+    border-left: 4px solid #ff5d5d !important;
+    border-color: rgba(255, 93, 93, 0.45) !important;
+    background: linear-gradient(135deg, rgba(255, 93, 93, 0.2), var(--bg-surface)) !important;
+  }
+}
+
+/* Desktop themed scrollbars */
+@media (hover: hover) and (pointer: fine) {
+  * {
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+    scrollbar-width: thin;
+  }
+
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+    border-radius: 10px;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 10px;
+    border: 2px solid var(--scrollbar-track);
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-thumb-hover);
+  }
+}
+
+// Fullscreen edit dialog
+:ng-deep .edit-fullscreen-dialog .mat-dialog-container {
+  padding: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-width: 100vw !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+}
+
+:ng-deep .edit-fullscreen-backdrop.cdk-overlay-backdrop {
+  background: rgba(0, 0, 0, 0.8) !important;
+}
+
+
+/* =========================
+   DRAG AND DROP PREVIEW
+   ========================= */
+.stroke-drag-preview {
+  display: flex !important;
+  align-items: center !important;
+  min-height: 32px !important;
+  padding: 4px 12px !important;
+  background: var(--bg-card) !important;
+  border: 1px solid var(--brand-accent) !important;
+  border-radius: 4px !important;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35) !important;
+  pointer-events: none !important;
+  z-index: 10000 !important;
+  white-space: pre !important;
+  font-family: 'Consolas', 'Monaco', 'Courier New', monospace !important;
+  font-size: 14px !important;
+  color: var(--text-main) !important;
+
+  @media (pointer: coarse) {
+    /* Using margin instead of transform to avoid conflict with Angular CDK inline styles */
+    margin-left: 70px !important;
+  }
+
+  .stroke-text {
+    padding-right: 0 !important;
+  }
+}

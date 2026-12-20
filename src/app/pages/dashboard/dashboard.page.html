@@ -1,0 +1,149 @@
+<div class="dashboard-page">
+  <div *ngIf="loading" class="state-card">
+    <p class="eyebrow">Dashboard</p>
+    <h2>Loading your progress...</h2>
+  </div>
+
+  <div *ngIf="!loading" class="dashboard-scroll">
+    <section *ngIf="!error; else errorState" class="hero-card">
+      <div class="hero-top">
+        <div class="welcome-block">
+          <app-initials-avatar
+            [displayName]="currentDisplayName"
+            [seed]="currentUser?.id || currentDisplayName"
+            [size]="56">
+          </app-initials-avatar>
+
+          <div class="hero-copy">
+            <p class="eyebrow">Dashboard</p>
+            <p class="welcome-text">Welcome back, {{ currentDisplayName }}</p>
+          </div>
+        </div>
+
+        <div
+          class="streak-badge"
+          [class.streak-badge--active]="currentStreak > 0"
+          [class.streak-badge--inactive]="currentStreak === 0"
+          title="Current streak"
+          aria-label="Current streak">
+          <span class="streak-icon-shell" aria-hidden="true">
+            <svg
+              class="streak-icon"
+              viewBox="0 0 640 640">
+              <path d="M256.5 37.6C265.8 29.8 279.5 30.1 288.4 38.5C300.7 50.1 311.7 62.9 322.3 75.9C335.8 92.4 352 114.2 367.6 140.1C372.8 133.3 377.6 127.3 381.8 122.2C382.9 120.9 384 119.5 385.1 118.1C393 108.3 402.8 96 415.9 96C429.3 96 438.7 107.9 446.7 118.1C448 119.8 449.3 121.4 450.6 122.9C460.9 135.3 474.6 153.2 488.3 175.3C515.5 219.2 543.9 281.7 543.9 351.9C543.9 475.6 443.6 575.9 319.9 575.9C196.2 575.9 96 475.7 96 352C96 260.9 137.1 182 176.5 127C196.4 99.3 216.2 77.1 231.1 61.9C239.3 53.5 247.6 45.2 256.6 37.7zM321.7 480C347 480 369.4 473 390.5 459C432.6 429.6 443.9 370.8 418.6 324.6C414.1 315.6 402.6 315 396.1 322.6L370.9 351.9C364.3 359.5 352.4 359.3 346.2 351.4C328.9 329.3 297.1 289 280.9 268.4C275.5 261.5 265.7 260.4 259.4 266.5C241.1 284.3 207.9 323.3 207.9 370.8C207.9 439.4 258.5 480 321.6 480z"/>
+            </svg>
+          </span>
+          <strong>{{ currentStreak }}</strong>
+        </div>
+      </div>
+    </section>
+
+    <section *ngIf="!error" class="section-card">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">My learning</h2>
+        </div>
+      </div>
+
+      <div *ngIf="inProgressCourses.length; else noInProgress" class="course-grid">
+        <article
+          *ngFor="let course of inProgressCourses"
+          class="course-card course-card--learning"
+          role="button"
+          tabindex="0"
+          (click)="openCourse(course.id)"
+          (keydown.enter)="openCourse(course.id)"
+          (keydown.space)="openCourse(course.id); $event.preventDefault()">
+          <div class="learning-card-main">
+            <div class="course-icon" aria-hidden="true">
+              <span class="material-icons course-icon__glyph">menu_book</span>
+            </div>
+
+            <div class="learning-copy">
+              <h3>{{ course.title }}</h3>
+              <p class="next-level-pill">{{ course.nextLevelLabel }}</p>
+            </div>
+
+            <div
+              class="progress-ring"
+              [style.--progress]="course.progressPercent + '%'"
+              [attr.aria-label]="'Progress ' + course.progressPercent + '%'">
+              <span>{{ course.progressPercent }}%</span>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section *ngIf="!error" class="section-card">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Favourite courses</h2>
+        </div>
+      </div>
+
+      <div *ngIf="favouriteCourses.length; else noFavourites" class="course-grid">
+        <article
+          *ngFor="let course of favouriteCourses"
+          class="course-card course-card--learning"
+          role="button"
+          tabindex="0"
+          (click)="openCourse(course.id)"
+          (keydown.enter)="openCourse(course.id)"
+          (keydown.space)="openCourse(course.id); $event.preventDefault()">
+          <div class="learning-card-main">
+            <div class="course-icon" aria-hidden="true">
+              <span class="material-icons course-icon__glyph">menu_book</span>
+            </div>
+
+            <div class="learning-copy">
+              <h3>{{ course.title }}</h3>
+              <p class="next-level-pill">Favourite</p>
+            </div>
+
+            <div
+              class="progress-ring"
+              [style.--progress]="course.progressPercent + '%'"
+              [attr.aria-label]="'Progress ' + course.progressPercent + '%'">
+              <span>{{ course.progressPercent }}%</span>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section *ngIf="!error" class="section-card">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Created by me</h2>
+        </div>
+      </div>
+
+      <div class="empty-card">
+        <h3>No created courses yet</h3>
+        <p>Your own courses will appear here once course creation is available.</p>
+      </div>
+    </section>
+  </div>
+</div>
+
+<ng-template #noInProgress>
+  <div class="empty-card">
+    <h3>No active courses yet</h3>
+    <p>Start a course from the courses tab and it will appear here.</p>
+  </div>
+</ng-template>
+
+<ng-template #noFavourites>
+  <div class="empty-card">
+    <h3>No favourite courses yet</h3>
+    <p>Mark courses as favourites and they will appear here.</p>
+  </div>
+</ng-template>
+
+<ng-template #errorState>
+  <div class="state-card">
+    <h2>Dashboard is unavailable</h2>
+    <p>{{ error }}</p>
+  </div>
+</ng-template>

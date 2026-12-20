@@ -1,0 +1,88 @@
+<div class="sublevel-editor">
+  <!-- Header -->
+  <div class="editor-header">
+    <h2>{{ isEditing ? 'Edit SubLevel' : 'Create SubLevel' }}</h2>
+    <div class="header-actions">
+      <button type="button" class="btn-secondary" (click)="onCancel()">
+        Cancel
+      </button>
+      <button type="button" class="btn-primary" (click)="onSave()">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20">
+          <path fill="currentColor" d="M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z"/>
+        </svg>
+        Save
+      </button>
+    </div>
+  </div>
+
+  <!-- Mode Toggle -->
+  <div class="mode-toggle">
+    <div class="mode-buttons">
+      <button 
+        class="toggle-btn" 
+        [class.active]="currentMode === 'content'"
+        (click)="changeMode('content')">
+        📖 Content
+      </button>
+      <button 
+        class="toggle-btn" 
+        [class.active]="currentMode === 'task'"
+        (click)="changeMode('task')">
+        📝 Task
+      </button>
+      <button 
+        class="toggle-btn" 
+        [class.active]="currentMode === 'editor'"
+        (click)="changeMode('editor')"
+        [disabled]="!workingData.hasCodeEditor || !workingData.codingLangIds || workingData.codingLangIds.length === 0">
+        💻 Code Workspace
+      </button>
+    </div>
+  </div>
+
+  <!-- Content Area -->
+  <swiper-container 
+    #editorSwiper
+    [allowTouchMove]="isMobileLayout"
+    [simulateTouch]="isMobileLayout"
+    [allowKeyboardControl]="false"
+    [allowMousewheelControl]="false"
+    [touchStartPreventDefault]="isMobileLayout"
+    [touchStartForcePreventDefault]="false"
+    (slidechange)="onSlideChange($event)"
+    class="editor-swiper">
+    
+    <!-- Content Tab -->
+    <swiper-slide>
+      <sublevel-content-step
+        [subLevel]="workingData"
+        [selectedLanguages]="selectedLanguages"
+        (contentChange)="onContentDataChange($event)"
+        (cancel)="onCancel()">
+      </sublevel-content-step>
+    </swiper-slide>
+
+    <!-- Task Tab -->
+    <swiper-slide>
+      <sublevel-task-step
+        [subLevel]="workingData"
+        [selectedLanguages]="selectedLanguages"
+        (taskChange)="onTaskDataChange($event)">
+      </sublevel-task-step>
+    </swiper-slide>
+
+    <!-- Code Workspace Tab -->
+    <swiper-slide>
+      <sublevel-code-step
+        *ngIf="workingData.hasCodeEditor && workingData.codingLangIds && workingData.codingLangIds.length > 0"
+        [subLevel]="workingData"
+        (complete)="onCodeComplete($event)"
+        (cancel)="onCancel()">
+      </sublevel-code-step>
+      <div *ngIf="!workingData.hasCodeEditor || !workingData.codingLangIds || workingData.codingLangIds.length === 0" class="no-code-editor-message">
+        <p>Enable coding task and select languages in Content tab to access Code Workspace.</p>
+      </div>
+    </swiper-slide>
+  </swiper-container>
+</div>
+

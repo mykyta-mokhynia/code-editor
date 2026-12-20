@@ -1,0 +1,654 @@
+<div class="structure-editor" [class.structure-editor--mobile]="isMobileLayout">
+  <nav class="top-nav" *ngIf="languages?.length">
+    <div class="top-nav-content">
+      <div class="top-nav-title">
+        <div class="language-switcher" *ngIf="hasEnglishAndFrench()">
+          <span class="language-label">Language:</span>
+          <div class="language-buttons">
+            <button
+              type="button"
+              *ngIf="getEnglishLanguage()"
+              [class.active]="activeLanguageId === 1"
+              [class.has-issues]="hasLanguageIssues(1)"
+              (click)="setActiveLanguage(1)"
+              title="English - {{ hasLanguageIssues(1) ? 'Has missing translations' : 'OK' }}"
+            >
+              EN
+              <span *ngIf="hasLanguageIssues(1)" class="language-warning" aria-hidden="true">
+                <svg viewBox="0 0 640 640" focusable="false">
+                  <path d="M592 544L48 544L320 48L592 544zM292 420L292 476L348 476L348 420L292 420zM288 224L300.8 384L339.2 384L352 224L288 224z"/>
+                </svg>
+              </span>
+            </button>
+            <button
+              type="button"
+              *ngIf="getFrenchLanguage()"
+              [class.active]="activeLanguageId === 2"
+              [class.has-issues]="hasLanguageIssues(2)"
+              (click)="setActiveLanguage(2)"
+              title="French - {{ hasLanguageIssues(2) ? 'Has missing translations' : 'OK' }}"
+            >
+              FR
+              <span *ngIf="hasLanguageIssues(2)" class="language-warning" aria-hidden="true">
+                <svg viewBox="0 0 640 640" focusable="false">
+                  <path d="M592 544L48 544L320 48L592 544zM292 420L292 476L348 476L348 420L292 420zM288 224L300.8 384L339.2 384L352 224L288 224z"/>
+                </svg>
+              </span>
+            </button>
+          </div>
+        </div>
+        <div class="current-language" *ngIf="!hasEnglishAndFrench() && languages?.length">
+          <span class="language-label">Language:</span>
+          <span class="language-name">{{ getLanguageCode(languages[0].langId) }}</span>
+        </div>
+      </div>
+      <button
+        *ngIf="isMobileLayout && canImportFromEnglish"
+        type="button"
+        class="import-from-en-btn import-from-en-btn--row-end"
+        (click)="importFromEnglish()"
+        title="Import content from English"
+      >
+        Import from EN
+      </button>
+    </div>
+  </nav>
+
+  <div
+    *ngIf="isMobileLayout && !sideNavCollapsed"
+    class="mobile-sheet-backdrop"
+    (click)="closeSideNav()"
+  ></div>
+
+  <aside
+    class="side-nav"
+    [class.side-nav--mobile-sheet]="isMobileLayout"
+    [class.side-nav--collapsed]="isMobileLayout && sideNavCollapsed"
+  >
+    <div class="search-section">
+      <div class="search-field">
+        <input 
+          type="text" 
+          [(ngModel)]="searchQuery" 
+          (ngModelChange)="onSearchChange()"
+          placeholder="Search sections and levels..."
+          class="search-input"
+        />
+        <div class="search-icon-wrapper">
+          <svg width="20" height="20" viewBox="0 0 640 640" fill="currentColor">
+            <path d="M480 272C480 317.9 465.1 360.3 440 394.7L566.6 521.4C579.1 533.9 579.1 554.2 566.6 566.7C554.1 579.2 533.8 579.2 521.3 566.7L394.7 440C360.3 465.1 317.9 480 272 480C157.1 480 64 386.9 64 272C64 157.1 157.1 64 272 64C386.9 64 480 157.1 480 272zM272 416C351.5 416 416 351.5 416 272C416 192.5 351.5 128 272 128C192.5 128 128 192.5 128 272C128 351.5 192.5 416 272 416z"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="tree-container">
+      <div 
+        cdkDropList 
+        [cdkDropListData]="filteredSections" 
+        (cdkDropListDropped)="onSectionDrop($event)" 
+        class="section-list">
+        
+        <div 
+          *ngFor="let section of filteredSections; let sectionIdx = index; trackBy: trackBySection" 
+          cdkDrag
+          cdkDragRootElement=".section-name"
+          [cdkDragData]="section"
+          (cdkDragStarted)="onDragStarted($event); onSectionDragStarted()"
+          (cdkDragEnded)="onDragEnded(); onSectionDragEnded()">
+          
+          <div 
+            class="tree-item section-name" 
+            [class.search-match]="searchQuery && getSectionTitle(section).toLowerCase().includes(searchQuery.toLowerCase())"
+            (click)="toggleSection(section)">
+            <span class="section-title">
+              {{ getSectionTitle(section) || 'Section name' }}
+              <span 
+                *ngIf="hasSectionIssues(section)" 
+                class="warning-icon warning-tooltip"
+                (click)="$event.stopPropagation()">
+                <svg class="warning-icon-svg" viewBox="0 0 640 640" focusable="false" aria-hidden="true">
+                  <path d="M592 544L48 544L320 48L592 544zM292 420L292 476L348 476L348 420L292 420zM288 224L300.8 384L339.2 384L352 224L288 224z"/>
+                </svg>
+                <span class="tooltip-text">{{ getSectionIssues(section).join(' • ') }}</span>
+              </span>
+            </span>
+            <div class="section-actions">
+              <button 
+                *ngIf="canTranslateSection(section)"
+                type="button" 
+                class="btn-translate"
+                (click)="translateSection(section, $event)"
+                title="Translate section structure with AI">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 50" width="16" height="16" fill="currentColor">
+                  <path d="M 6 3 C 4.300781 3 3 4.300781 3 6 L 3 26 C 3 27.699219 4.300781 29 6 29 L 6.0625 29 L 10.46875 23.71875 L 10.78125 23.34375 C 10.476563 23.460938 10.273438 23.542969 10.21875 23.5625 L 9.59375 21.65625 C 9.648438 21.636719 12.394531 20.699219 15.0625 18.8125 C 12.503906 16.488281 11.207031 14.121094 11.125 13.96875 L 12.875 13.03125 C 12.894531 13.066406 14.167969 15.34375 16.65625 17.53125 C 18.265625 16.078125 19.625 14.230469 19.9375 12 L 8 12 L 8 10 L 16 10 L 16 8 L 18 8 L 18 10 L 25 10 L 25 12 L 21.9375 12 C 21.640625 14.789063 20.132813 17.035156 18.28125 18.78125 C 19.03125 19.300781 19.847656 19.777344 20.75 20.1875 C 21.617188 19.449219 22.742188 19 24 19 L 29 19 L 29 6 C 29 4.300781 27.699219 3 26 3 Z M 16.6875 20.125 C 15.246094 21.203125 13.75 22 12.5625 22.5625 L 13.53125 23.71875 L 17.9375 29 L 19 29 L 19 24 C 19 23.214844 19.1875 22.46875 19.5 21.8125 C 18.464844 21.308594 17.53125 20.742188 16.6875 20.125 Z M 24 21 C 22.300781 21 21 22.300781 21 24 L 21 32.0625 L 26.28125 36.46875 L 28.125 38 L 26.28125 39.53125 L 21 43.9375 L 21 44 C 21 45.699219 22.300781 47 24 47 L 44 47 C 45.699219 47 47 45.699219 47 44 L 47 24 C 47 22.300781 45.699219 21 44 21 Z M 12 25 L 7 31 L 10 31 L 10 35 L 14 35 L 14 31 L 17 31 Z M 33 26.40625 L 35.09375 26.40625 L 40.3125 40.1875 L 37.8125 40.1875 L 36.6875 37 L 31.40625 37 L 30.3125 40.1875 L 27.8125 40.1875 Z M 34 29.40625 L 32 35.09375 L 36 35.09375 Z M 19 33 L 19 36 L 10 36 L 14 40 L 19 40 L 19 43 L 25 38 Z"/>
+                </svg>
+              </button>
+              <button type="button" (click)="editSection(section, $event)">
+                <svg width="20" height="20" viewBox="0 0 640 640" fill="currentColor">
+                  <path d="M535.6 85.7C513.7 63.8 478.3 63.8 456.4 85.7L432 110.1L529.9 208L554.3 183.6C576.2 161.7 576.2 126.3 554.3 104.4L535.6 85.7zM236.4 305.7C230.3 311.8 225.6 319.3 222.9 327.6L193.3 416.4C190.4 425 192.7 434.5 199.1 441C205.5 447.5 215 449.7 223.7 446.8L312.5 417.2C320.7 414.5 328.2 409.8 334.4 403.7L496 241.9L398.1 144L236.4 305.7zM160 128C107 128 64 171 64 224L64 480C64 533 107 576 160 576L416 576C469 576 512 533 512 480L512 384C512 366.3 497.7 352 480 352C462.3 352 448 366.3 448 384L448 480C448 497.7 433.7 512 416 512L160 512C142.3 512 128 497.7 128 480L128 224C128 206.3 142.3 192 160 192L256 192C273.7 192 288 177.7 288 160C288 142.3 273.7 128 256 128L160 128z"/>
+                </svg>
+              </button>
+              <button type="button" (click)="deleteSection(section, sectionIdx, $event)">
+                <svg width="20" height="20" viewBox="0 0 640 640" fill="currentColor">
+                  <path d="M232.7 69.9L224 96L128 96C110.3 96 96 110.3 96 128C96 145.7 110.3 160 128 160L512 160C529.7 160 544 145.7 544 128C544 110.3 529.7 96 512 96L416 96L407.3 69.9C402.9 56.8 390.7 48 376.9 48L263.1 48C249.3 48 237.1 56.8 232.7 69.9zM512 208L128 208L149.1 531.1C150.7 556.4 171.7 576 197 576L443 576C468.3 576 489.3 556.4 490.9 531.1L512 208z"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+          
+          <div *cdkDragPreview class="drag-preview">
+            {{ getSectionTitle(section) }}
+          </div>
+
+          <!-- Levels inside this section -->
+          <div 
+            *ngIf="getSectionIdentifier(section) && isSectionExpanded(section) && !sectionDrag"
+            cdkDropList
+            [cdkDropListData]="section.levels"
+            (cdkDropListDropped)="onLevelDrop(section, $event)"
+            class="level-list children">
+            
+            <ng-container *ngFor="let level of section.levels; let levelIdx = index; trackBy: trackByLevel">
+              <div 
+                cdkDrag
+                cdkDragRootElement=".level-row"
+                [cdkDragData]="level"
+                (cdkDragStarted)="onDragStarted(); onLevelDragStarted()"
+                (cdkDragEnded)="onDragEnded(); onLevelDragEnded()"
+                class="level-row"
+                [class.search-match]="searchQuery && getLevelTitle(level).toLowerCase().includes(searchQuery.toLowerCase())"
+                [class.level-inactive]="level.isActive === false"
+                (click)="!levelDrag && toggleLevel(level, section, $event)">
+                <span class="level-title">
+                  <span 
+                    *ngIf="hasLevelIssues(level)" 
+                    class="warning-icon warning-tooltip"
+                    (click)="$event.stopPropagation()">
+                    <svg class="warning-icon-svg" viewBox="0 0 640 640" focusable="false" aria-hidden="true">
+                      <path d="M592 544L48 544L320 48L592 544zM292 420L292 476L348 476L348 420L292 420zM288 224L300.8 384L339.2 384L352 224L288 224z"/>
+                    </svg>
+                    <span class="tooltip-text">{{ getLevelIssues(level).join(' • ') }}</span>
+                  </span>
+                  {{ getLevelTitle(level) }}
+                </span>
+                <div class="level-actions">
+                  <input 
+                    type="checkbox"
+                    class="level-active-checkbox"
+                    [checked]="level.isActive !== false"
+                    (click)="$event.stopPropagation()"
+                    (change)="toggleLevelActive(section, level, $event)"
+                    title="Toggle level active status">
+                  <button type="button" (click)="editLevel(section, level, $event)">
+                    <svg width="20" height="20" viewBox="0 0 640 640" fill="currentColor">
+                      <path d="M535.6 85.7C513.7 63.8 478.3 63.8 456.4 85.7L432 110.1L529.9 208L554.3 183.6C576.2 161.7 576.2 126.3 554.3 104.4L535.6 85.7zM236.4 305.7C230.3 311.8 225.6 319.3 222.9 327.6L193.3 416.4C190.4 425 192.7 434.5 199.1 441C205.5 447.5 215 449.7 223.7 446.8L312.5 417.2C320.7 414.5 328.2 409.8 334.4 403.7L496 241.9L398.1 144L236.4 305.7zM160 128C107 128 64 171 64 224L64 480C64 533 107 576 160 576L416 576C469 576 512 533 512 480L512 384C512 366.3 497.7 352 480 352C462.3 352 448 366.3 448 384L448 480C448 497.7 433.7 512 416 512L160 512C142.3 512 128 497.7 128 480L128 224C128 206.3 142.3 192 160 192L256 192C273.7 192 288 177.7 288 160C288 142.3 273.7 128 256 128L160 128z"/>
+                    </svg>
+                  </button>
+                  <button type="button" (click)="deleteLevel(section, level, levelIdx, $event)">
+                    <svg width="20" height="20" viewBox="0 0 640 640" fill="currentColor">
+                      <path d="M232.7 69.9L224 96L128 96C110.3 96 96 110.3 96 128C96 145.7 110.3 160 128 160L512 160C529.7 160 544 145.7 544 128C544 110.3 529.7 96 512 96L416 96L407.3 69.9C402.9 56.8 390.7 48 376.9 48L263.1 48C249.3 48 237.1 56.8 232.7 69.9zM512 208L128 208L149.1 531.1C150.7 556.4 171.7 576 197 576L443 576C468.3 576 489.3 556.4 490.9 531.1L512 208z"/>
+                    </svg>
+                  </button>
+                </div>
+                
+                <div *cdkDragPreview class="drag-preview">
+                  {{ getLevelTitle(level) }}
+                </div>
+              </div>
+
+              <!-- Sub-Levels inside this level -->
+              <div 
+                *ngIf="getLevelIdentifier(level) && isLevelExpanded(level) && !levelDrag"
+                cdkDropList
+                [cdkDropListData]="level.subLevels || []"
+                (cdkDropListDropped)="onSubLevelDrop(level, $event)"
+                (click)="$event.stopPropagation()"
+                class="sublevel-list">
+                
+                <div 
+                  *ngFor="let subLevel of (level.subLevels || []); let subLevelIdx = index; trackBy: trackBySubLevel"
+                  cdkDrag
+                  cdkDragRootElement=".sublevel-row"
+                  [cdkDragData]="subLevel"
+                  (cdkDragStarted)="onDragStarted()"
+                  (cdkDragEnded)="onDragEnded()"
+                  class="sublevel-row"
+                  [class.selected]="selectedSubLevelId === (subLevel.id ?? subLevel.tempId)"
+                  [class.search-match]="searchQuery && getSubLevelTitle(subLevel).toLowerCase().includes(searchQuery.toLowerCase())"
+                  (click)="selectSubLevel(section, level, subLevel, $event)">
+                  <span class="sublevel-title">
+                    <span 
+                      *ngIf="hasSubLevelIssues(subLevel)" 
+                      class="warning-icon warning-tooltip"
+                      (click)="$event.stopPropagation()">
+                      <svg class="warning-icon-svg" viewBox="0 0 640 640" focusable="false" aria-hidden="true">
+                        <path d="M592 544L48 544L320 48L592 544zM292 420L292 476L348 476L348 420L292 420zM288 224L300.8 384L339.2 384L352 224L288 224z"/>
+                      </svg>
+                      <span class="tooltip-text">{{ getSubLevelIssues(subLevel).join(' • ') }}</span>
+                    </span>
+                    {{ getSubLevelTitle(subLevel) }}
+                  </span>
+                  <div class="sublevel-actions">
+                    <button type="button" (click)="editSubLevel(level, subLevel, $event)">
+                      <svg width="20" height="20" viewBox="0 0 640 640" fill="currentColor">
+                        <path d="M535.6 85.7C513.7 63.8 478.3 63.8 456.4 85.7L432 110.1L529.9 208L554.3 183.6C576.2 161.7 576.2 126.3 554.3 104.4L535.6 85.7zM236.4 305.7C230.3 311.8 225.6 319.3 222.9 327.6L193.3 416.4C190.4 425 192.7 434.5 199.1 441C205.5 447.5 215 449.7 223.7 446.8L312.5 417.2C320.7 414.5 328.2 409.8 334.4 403.7L496 241.9L398.1 144L236.4 305.7zM160 128C107 128 64 171 64 224L64 480C64 533 107 576 160 576L416 576C469 576 512 533 512 480L512 384C512 366.3 497.7 352 480 352C462.3 352 448 366.3 448 384L448 480C448 497.7 433.7 512 416 512L160 512C142.3 512 128 497.7 128 480L128 224C128 206.3 142.3 192 160 192L256 192C273.7 192 288 177.7 288 160C288 142.3 273.7 128 256 128L160 128z"/>
+                      </svg>
+                    </button>
+                    <button type="button" (click)="deleteSubLevel(level, subLevel, subLevelIdx, $event)">
+                      <svg width="20" height="20" viewBox="0 0 640 640" fill="currentColor">
+                        <path d="M232.7 69.9L224 96L128 96C110.3 96 96 110.3 96 128C96 145.7 110.3 160 128 160L512 160C529.7 160 544 145.7 544 128C544 110.3 529.7 96 512 96L416 96L407.3 69.9C402.9 56.8 390.7 48 376.9 48L263.1 48C249.3 48 237.1 56.8 232.7 69.9zM512 208L128 208L149.1 531.1C150.7 556.4 171.7 576 197 576L443 576C468.3 576 489.3 556.4 490.9 531.1L512 208z"/>
+                      </svg>
+                    </button>
+                  </div>
+                  
+                  <div *cdkDragPreview class="drag-preview">
+                    {{ getSubLevelTitle(subLevel) }}
+                  </div>
+                </div>
+              </div>
+
+              <!-- Add Sub-Level -->
+              <div 
+                *ngIf="getLevelIdentifier(level) && isLevelExpanded(level) && !levelDrag"
+                class="add-item sublevel-add-item"
+                (click)="addSubLevel(level, $event)">
+                ➕ Add Sub-Level
+              </div>
+            </ng-container>
+
+            <!-- Add Level -->
+            <div class="add-item" (click)="addLevel(section, $event)">
+              ➕ Add Level
+            </div>
+          </div>
+        </div>
+
+        <!-- Add Section -->
+        <div class="add-item" (click)="addSection()">
+          ➕ Add Section
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <section class="workspace" [class.workspace--mobile]="isMobileLayout">
+    <div class="workspace-body" *ngIf="sectionsState.length; else emptyWorkspace">
+      <button
+        *ngIf="isMobileLayout && sideNavCollapsed"
+        type="button"
+        class="mobile-open-structure-fab"
+        (click)="openSideNav()"
+      >
+        Structure
+      </button>
+
+      <!-- Mode Toggle -->
+      <div class="mode-toggle" *ngIf="!isMobileLayout && selectedSubLevelId && getSelectedSubLevelEditorData() as subLevelData">
+        <div class="mode-buttons">
+          <button 
+            class="toggle-btn" 
+            [class.active]="currentWorkspaceMode === 'content'"
+            (click)="changeWorkspaceMode('content')">
+            Content
+          </button>
+          <button 
+            class="toggle-btn" 
+            [class.active]="currentWorkspaceMode === 'task'"
+            [class.disabled]="subLevelData.hasTask === false"
+            (click)="changeWorkspaceMode('task')"
+            [disabled]="subLevelData.hasTask === false">
+            Task
+          </button>
+          <button 
+            class="toggle-btn" 
+            [class.active]="currentWorkspaceMode === 'editor'"
+            [class.disabled]="!canOpenCodeWorkspace() || subLevelData.hasTask === false"
+            (click)="changeWorkspaceMode('editor')"
+            [disabled]="!canOpenCodeWorkspace() || subLevelData.hasTask === false">
+            Code Workspace
+          </button>
+        </div>
+        <div class="mode-actions" *ngIf="canImportFromEnglish && !isMobileLayout">
+          <button
+            type="button"
+            class="import-from-en-btn"
+            (click)="importFromEnglish()"
+            title="Import content from English">
+            Import from EN
+          </button>
+        </div>
+      </div>
+
+      <swiper-container 
+        *ngIf="selectedSubLevelId"
+        #workspaceSwiper
+        [allowTouchMove]="isMobileLayout"
+        [simulateTouch]="isMobileLayout"
+        [allowKeyboardControl]="false"
+        [allowMousewheelControl]="false"
+        [touchStartPreventDefault]="isMobileLayout"
+        [touchStartForcePreventDefault]="false"
+        (slidechange)="onWorkspaceSlideChange($event)">
+        
+        <!-- Content Tab -->
+        <swiper-slide>
+          <div class="content-editor-wrapper">
+            <content
+              #contentEditor
+              [content]="getSelectedSubLevelContent()"
+              [editorMode]="true"
+              [draftKey]="getSelectedSubLevelDraftKey()"
+              (contentChange)="onContentChange($event)">
+            </content>
+          </div>
+        </swiper-slide>
+
+        <!-- Task Tab -->
+        <swiper-slide>
+          <div class="task-workspace-wrapper" *ngIf="getSelectedSubLevelEditorData()?.hasTask !== false; else taskDisabledMessage">
+            <sublevel-task-step
+              *ngIf="selectedSubLevelId && getSelectedSubLevelEditorData() as subLevelData"
+              [subLevel]="subLevelData"
+              [selectedLanguages]="activeLanguageIds"
+              [activeLanguageId]="activeLanguageId"
+              (taskChange)="onCodeEditorDataChange($event)">
+            </sublevel-task-step>
+          </div>
+          <ng-template #taskDisabledMessage>
+            <div class="workspace-disabled">
+              <p>Task & Code Workspace is disabled. Enable it in the Content tab.</p>
+            </div>
+          </ng-template>
+        </swiper-slide>
+
+        <!-- Code Workspace Tab -->
+        <swiper-slide>
+          <div class="code-workspace-wrapper" *ngIf="getSelectedSubLevelEditorData()?.hasTask !== false; else codeDisabledMessage">
+            <sublevel-code-step
+              *ngIf="selectedSubLevelId && codeWorkspaceKey && getSelectedSubLevelEditorData() as subLevelData; else noCodeEditorMessage"
+              [subLevel]="subLevelData"
+              [activeLanguageId]="activeLanguageId"
+              [hideActions]="true"
+              (complete)="onCodeEditorDataChange($event)"
+              (cancel)="changeWorkspaceMode('content')"
+              (back)="changeWorkspaceMode('content')">
+            </sublevel-code-step>
+            <ng-template #noCodeEditorMessage>
+              <div class="no-code-editor-message">
+                <p>Enable coding task and select languages in Content tab to access Code Workspace.</p>
+              </div>
+            </ng-template>
+          </div>
+          <ng-template #codeDisabledMessage>
+            <div class="workspace-disabled">
+              <p>Task & Code Workspace is disabled. Enable it in the Content tab.</p>
+            </div>
+          </ng-template>
+        </swiper-slide>
+      </swiper-container>
+      
+      <!-- Default view когда sub_level не выбран -->
+      <div *ngIf="!selectedSubLevelId" class="workspace-default">
+        <h3>Structure Overview</h3>
+        <p>Select a section on the left to manage its levels. Click on a sub-level to edit its content.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer class="structure-footer" *ngIf="sectionsState.length && (!isMobileLayout || !selectedSubLevelId)">
+    <div class="primary-footer-actions">
+      <button type="button" class="btn-secondary" (click)="onCancelClick()">Cancel</button>
+      <button type="button" class="btn-primary" (click)="onSave()">Save Structure</button>
+    </div>
+  </footer>
+
+  <div class="mobile-editor-bottom-nav" *ngIf="isMobileLayout && selectedSubLevelId && getSelectedSubLevelEditorData() as subLevelData">
+    <button
+      type="button"
+      class="mobile-nav-btn mobile-nav-btn--cancel"
+      (click)="onCancelClick()"
+      title="Cancel editing and return">
+      <span class="mobile-nav-btn__icon" aria-hidden="true">
+        <svg viewBox="0 0 640 640" focusable="false">
+          <path d="M576 192C576 156.7 547.3 128 512 128L205.3 128C188.3 128 172 134.7 160 146.7L9.4 297.4C3.4 303.4 0 311.5 0 320C0 328.5 3.4 336.6 9.4 342.6L160 493.3C172 505.3 188.3 512 205.3 512L512 512C547.3 512 576 483.3 576 448L576 192zM284.1 252.1C293.5 242.7 308.7 242.7 318 252.1L351.9 286L385.8 252.1C395.2 242.7 410.4 242.7 419.7 252.1C429 261.5 429.1 276.7 419.7 286L385.8 319.9L419.7 353.8C429.1 363.2 429.1 378.4 419.7 387.7C410.3 397 395.1 397.1 385.8 387.7L351.9 353.8L318 387.7C308.6 397.1 293.4 397.1 284.1 387.7C274.8 378.3 274.7 363.1 284.1 353.8L318 319.9L284.1 286C274.7 276.6 274.7 261.4 284.1 252.1z"/>
+        </svg>
+      </span>
+      <span class="mobile-nav-btn__label">Cancel</span>
+    </button>
+
+    <button
+      type="button"
+      class="mobile-nav-btn"
+      [class.active]="currentWorkspaceMode === 'content'"
+      (click)="changeWorkspaceMode('content')"
+      title="Open Content">
+      <span class="mobile-nav-btn__icon" aria-hidden="true">
+        <svg viewBox="0 0 640 640" focusable="false">
+          <path d="M192 64C156.7 64 128 92.7 128 128L128 512C128 547.3 156.7 576 192 576L448 576C483.3 576 512 547.3 512 512L512 128C512 92.7 483.3 64 448 64L192 64zM248 192L392 192C405.3 192 416 202.7 416 216C416 229.3 405.3 240 392 240L248 240C234.7 240 224 229.3 224 216C224 202.7 234.7 192 248 192zM248 288L392 288C405.3 288 416 298.7 416 312C416 325.3 405.3 336 392 336L248 336C234.7 336 224 325.3 224 312C224 298.7 234.7 288 248 288zM248 384L328 384C341.3 384 352 394.7 352 408C352 421.3 341.3 432 328 432L248 432C234.7 432 224 421.3 224 408C224 394.7 234.7 384 248 384z"/>
+        </svg>
+      </span>
+      <span class="mobile-nav-btn__label">Content</span>
+    </button>
+
+    <button
+      type="button"
+      class="mobile-nav-btn"
+      [class.active]="currentWorkspaceMode === 'task'"
+      [class.disabled]="subLevelData.hasTask === false"
+      [disabled]="subLevelData.hasTask === false"
+      (click)="changeWorkspaceMode('task')"
+      title="Open Task">
+      <span class="mobile-nav-btn__icon" aria-hidden="true">
+        <svg viewBox="0 0 640 640" focusable="false">
+          <path d="M280 160L360 160C373.3 160 384 149.3 384 136C384 122.7 373.3 112 360 112L280 112C266.7 112 256 122.7 256 136C256 149.3 266.7 160 280 160zM280 208C242.9 208 212.4 180 208.4 144L192 144C183.2 144 176 151.2 176 160L176 512C176 520.8 183.2 528 192 528L448 528C456.8 528 464 520.8 464 512L464 160C464 151.2 456.8 144 448 144L431.6 144C427.6 180 397.1 208 360 208L280 208zM360 64C385 64 407 76.7 419.9 96L448 96C483.3 96 512 124.7 512 160L512 512C512 547.3 483.3 576 448 576L192 576C156.7 576 128 547.3 128 512L128 160C128 124.7 156.7 96 192 96L220.1 96C233 76.7 255 64 280 64L360 64zM208 320C208 302.3 222.3 288 240 288C257.7 288 272 302.3 272 320C272 337.7 257.7 352 240 352C222.3 352 208 337.7 208 320zM304 320C304 306.7 314.7 296 328 296L408 296C421.3 296 432 306.7 432 320C432 333.3 421.3 344 408 344L328 344C314.7 344 304 333.3 304 320zM304 416C304 402.7 314.7 392 328 392L408 392C421.3 392 432 402.7 432 416C432 429.3 421.3 440 408 440L328 440C314.7 440 304 429.3 304 416zM240 384C257.7 384 272 398.3 272 416C272 433.7 257.7 448 240 448C222.3 448 208 433.7 208 416C208 398.3 222.3 384 240 384z"/>
+        </svg>
+      </span>
+      <span class="mobile-nav-btn__label">Task</span>
+    </button>
+
+    <button
+      type="button"
+      class="mobile-nav-btn"
+      [class.active]="currentWorkspaceMode === 'editor'"
+      [class.disabled]="!canOpenCodeWorkspace() || subLevelData.hasTask === false"
+      [disabled]="!canOpenCodeWorkspace() || subLevelData.hasTask === false"
+      (click)="changeWorkspaceMode('editor')"
+      title="Open Code Workspace">
+      <span class="mobile-nav-btn__icon" aria-hidden="true">
+        <svg viewBox="0 0 640 640" focusable="false">
+          <path d="M392.8 65.2C375.8 60.3 358.1 70.2 353.2 87.2L225.2 535.2C220.3 552.2 230.2 569.9 247.2 574.8C264.2 579.7 281.9 569.8 286.8 552.8L414.8 104.8C419.7 87.8 409.8 70.1 392.8 65.2zM457.4 201.3C444.9 213.8 444.9 234.1 457.4 246.6L530.8 320L457.4 393.4C444.9 405.9 444.9 426.2 457.4 438.7C469.9 451.2 490.2 451.2 502.7 438.7L598.7 342.7C611.2 330.2 611.2 309.9 598.7 297.4L502.7 201.4C490.2 188.9 469.9 188.9 457.4 201.4zM182.7 201.3C170.2 188.8 149.9 188.8 137.4 201.3L41.4 297.3C28.9 309.8 28.9 330.1 41.4 342.6L137.4 438.6C149.9 451.1 170.2 451.1 182.7 438.6C195.2 426.1 195.2 405.8 182.7 393.3L109.3 320L182.6 246.6C195.1 234.1 195.1 213.8 182.6 201.3z"/>
+        </svg>
+      </span>
+      <span class="mobile-nav-btn__label">Code</span>
+    </button>
+
+    <button
+      type="button"
+      class="mobile-nav-btn mobile-nav-btn--save"
+      (click)="onSave()"
+      title="Save course structure">
+      <span class="mobile-nav-btn__icon" aria-hidden="true">
+        <svg viewBox="0 0 640 640" focusable="false">
+          <path d="M192 576L512 576C529.7 576 544 561.7 544 544C544 526.3 529.7 512 512 512L512 445.3C530.6 438.7 544 420.9 544 400L544 112C544 85.5 522.5 64 496 64L448 64L448 233.4C448 245.9 437.9 256 425.4 256C419.4 256 413.6 253.6 409.4 249.4L368 208L326.6 249.4C322.4 253.6 316.6 256 310.6 256C298.1 256 288 245.9 288 233.4L288 64L192 64C139 64 96 107 96 160L96 480C96 533 139 576 192 576zM160 480C160 462.3 174.3 448 192 448L448 448L448 512L192 512C174.3 512 160 497.7 160 480z"/>
+        </svg>
+      </span>
+      <span class="mobile-nav-btn__label">Save</span>
+    </button>
+  </div>
+</div>
+
+<ng-template #emptyState>
+  <div class="empty-state">
+    <p>No sections yet. Create the first section to start organising the course.</p>
+    <button type="button" class="btn-primary" (click)="addSection()">Create Section</button>
+  </div>
+</ng-template>
+
+<ng-template #emptyWorkspace>
+  <div class="empty-workspace">
+    <h3>Start with a section</h3>
+    <p>Add a section using the button on the left to begin building the course structure.</p>
+  </div>
+</ng-template>
+
+<!-- Section Dialog -->
+<div class="modal-overlay" *ngIf="showSectionDialog" (click)="closeSectionDialog()">
+  <div class="modal-dialog" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h3>{{ editingSection ? 'Edit Section' : 'Add New Section' }}</h3>
+      <button class="close-btn" (click)="closeSectionDialog()">×</button>
+    </div>
+
+    <div class="modal-body">
+      <!-- Language Tabs -->
+      <div class="language-tabs-modal" *ngIf="languages.length > 1">
+        <div 
+          *ngFor="let lang of languages" 
+          class="lang-tab-modal"
+          [class.active]="currentLangTab === lang.langId"
+          (click)="switchLanguageTab(lang.langId)"
+        >
+          <span class="flag">{{ getLanguageFlag(lang.langId) }}</span>
+          <span class="lang-name">{{ getLanguageName(lang.langId) }}</span>
+        </div>
+      </div>
+
+      <!-- Section Name (per language) -->
+      <ng-container *ngIf="getCurrentSectionLangData() as currentLang">
+        <div class="form-group">
+          <label class="required">Section Name ({{ getLanguageName(currentLang['langId']) }})</label>
+          <input 
+            type="text" 
+            [(ngModel)]="currentLang['title']"
+            name="section_title_{{currentLang['langId']}}"
+            placeholder="Enter section name"
+            class="form-control"
+          />
+        </div>
+      </ng-container>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn-secondary" (click)="closeSectionDialog()">Cancel</button>
+      <button type="button" class="btn-primary" (click)="saveSectionDialog()">{{ editingSection ? 'Update' : 'Add' }} Section</button>
+    </div>
+  </div>
+</div>
+
+<!-- Level Dialog -->
+<div class="modal-overlay" *ngIf="showLevelDialog" (click)="closeLevelDialog()">
+  <div class="modal-dialog" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h3>{{ editingLevel ? 'Edit Level' : 'Add New Level' }}</h3>
+      <button class="close-btn" (click)="closeLevelDialog()">×</button>
+    </div>
+
+    <div class="modal-body">
+      <!-- Language Tabs -->
+      <div class="language-tabs-modal" *ngIf="languages.length > 1">
+        <div 
+          *ngFor="let lang of languages" 
+          class="lang-tab-modal"
+          [class.active]="currentLangTab === lang.langId"
+          (click)="switchLanguageTab(lang.langId)"
+        >
+          <span class="flag">{{ getLanguageFlag(lang.langId) }}</span>
+          <span class="lang-name">{{ getLanguageName(lang.langId) }}</span>
+        </div>
+      </div>
+
+      <!-- Level Name (per language) -->
+      <ng-container *ngIf="getCurrentLangData() as currentLang">
+        <div class="form-group">
+          <label class="required">Level Name ({{ getLanguageName(currentLang.langId) }})</label>
+          <input 
+            type="text" 
+            [(ngModel)]="currentLang.title"
+            name="level_title_{{currentLang.langId}}"
+            placeholder="Enter level name"
+            class="form-control"
+          />
+        </div>
+      </ng-container>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn-secondary" (click)="closeLevelDialog()">Cancel</button>
+      <button type="button" class="btn-primary" (click)="saveLevelDialog()">{{ editingLevel ? 'Update' : 'Add' }} Level</button>
+    </div>
+  </div>
+</div>
+
+<!-- Sub-Level Dialog -->
+<div class="modal-overlay" *ngIf="showSubLevelDialog" (click)="closeSubLevelDialog()">
+  <div class="modal-dialog" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h3>{{ editingSubLevel ? 'Edit Sub-Level' : 'Add New Sub-Level' }}</h3>
+      <button class="close-btn" (click)="closeSubLevelDialog()">×</button>
+    </div>
+
+    <div class="modal-body">
+      <!-- Language Tabs -->
+      <div class="language-tabs-modal" *ngIf="languages.length > 1">
+        <div 
+          *ngFor="let lang of languages" 
+          class="lang-tab-modal"
+          [class.active]="currentLangTab === lang.langId"
+          (click)="switchLanguageTab(lang.langId)"
+        >
+          <span class="flag">{{ getLanguageFlag(lang.langId) }}</span>
+          <span class="lang-name">{{ getLanguageName(lang.langId) }}</span>
+        </div>
+      </div>
+
+      <!-- Sub-Level Name (per language) -->
+      <ng-container *ngIf="getCurrentSubLevelLangData() as currentLang">
+        <div class="form-group">
+          <label class="required">Sub-Level Name ({{ getLanguageName(currentLang.langId) }})</label>
+          <input 
+            type="text" 
+            [(ngModel)]="currentLang.title"
+            name="sublevel_title_{{currentLang.langId}}"
+            placeholder="Enter sub-level name"
+            class="form-control"
+          />
+        </div>
+      </ng-container>
+
+      <!-- Settings Section Separator -->
+      <div class="settings-separator">
+        <span class="separator-line"></span>
+        <span class="separator-text">
+          Sub-Level Settings
+        </span>
+        <span class="separator-line"></span>
+      </div>
+
+      <!-- Task & Code Workspace Toggle -->
+      <div class="settings-group">
+        <div class="settings-content">
+          <label class="task-toggle-label">
+            <div class="custom-checkbox-wrapper">
+              <input 
+                type="checkbox"
+                [(ngModel)]="subLevelDraftHasTask"
+                name="sublevel_has_task"
+                class="task-toggle-checkbox">
+              <span class="custom-checkbox"></span>
+            </div>
+            <div class="toggle-content">
+              <span class="toggle-title">Enable Task & Code Workspace</span>
+              <span class="toggle-description">Allow users to access Task and Code Workspace tabs for this sub-level</span>
+            </div>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn-secondary" (click)="closeSubLevelDialog()">Cancel</button>
+      <button type="button" class="btn-primary" (click)="saveSubLevelDialog()">{{ editingSubLevel ? 'Update' : 'Add' }} Sub-Level</button>
+    </div>
+  </div>
+</div>

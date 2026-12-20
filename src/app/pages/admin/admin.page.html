@@ -1,0 +1,108 @@
+<div class="admin-page">
+  
+  <!-- Loading User -->
+  <div *ngIf="!currentUserComplete" class="loading-page">
+    <div class="loader">
+      <span class="getting-there">LOADING...</span>
+    </div>
+  </div>
+  
+  <!-- Main Content -->
+  <div *ngIf="currentUserComplete" class="content">
+    <ng-container [ngSwitch]="viewState">
+      <!-- Courses List View -->
+      <div *ngSwitchCase="'courses'" class="courses-list-view">
+        <div class="section-header">
+          <h2>Course Management</h2>
+        </div>
+
+        <!-- Loading State -->
+        <div *ngIf="loading" class="loading-spinner">
+          <div class="spinner"></div>
+          <p>Loading courses...</p>
+        </div>
+
+        <!-- Courses List -->
+        <div *ngIf="!loading" class="courses-grid">
+          <div *ngIf="courses.length === 0" class="no-courses">
+            <p>No courses available yet. Create your first course!</p>
+          </div>
+          
+          <div *ngFor="let course of courses" class="course-card">
+            <div class="course-card-header">
+              <h3>{{ course.courseLang?.[0]?.title || 'Untitled Course' }}</h3>
+              <div class="course-actions">
+                <button class="btn-icon btn-edit" (click)="editCourse(course, $event)" title="Edit">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18">
+                    <path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
+                  </svg>
+                </button>
+                <button class="btn-icon btn-delete" (click)="deleteCourse(course, $event)" title="Delete">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18">
+                    <path fill="currentColor" d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            
+            <div class="course-card-body">
+              <p class="course-description">{{ course.courseLang?.[0]?.description || 'No description' }}</p>
+              
+              <div class="course-stats">
+                <div class="stat-item">
+                  <span class="stat-label">Difficulty:</span>
+                  <span class="stars">
+                    <span *ngFor="let star of getDifficultyStars(course.course.difficulty || 0)" class="star">★</span>
+                  </span>
+                </div>
+                
+                <div class="stat-item">
+                  <span class="stat-label">Levels:</span>
+                  <span class="stat-value">{{ course.course.levelsCountAdmin ?? course.course.levelCount }}</span>
+                </div>
+
+                <div class="stat-item published-toggle">
+                  <span class="stat-label">Published:</span>
+                  <label class="toggle-switch">
+                    <input 
+                      type="checkbox" 
+                      [checked]="course.course.isPublished"
+                      (change)="toggleCoursePublished(course, $event)"
+                      [disabled]="isTogglingPublish">
+                    <span class="slider"></span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Floating Action Button -->
+        <button class="fab" (click)="onCreateCourse()" title="Create New Course">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+            <path fill="currentColor" d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Course Editor View -->
+      <div *ngSwitchCase="'editor'" class="admin-content editor-view">
+        <div *ngIf="editorLoading" class="loading-spinner">
+          <div class="spinner"></div>
+          <p>Loading course structure...</p>
+        </div>
+        <course-editor
+          *ngIf="!editorLoading"
+          [courseId]="editingCourseId"
+          [mode]="editorMode"
+          [initialData]="editorInitialData"
+          (cancel)="onCancelEditor()"
+          (save)="onSaveCourse($event)"
+          (stageChange)="currentEditorStage = $event"
+          (back)="currentEditorStage = 'basic-info'">
+        </course-editor>
+      </div>
+    </ng-container>
+  </div>
+</div>
+

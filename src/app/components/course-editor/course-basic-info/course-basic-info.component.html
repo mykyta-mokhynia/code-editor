@@ -1,0 +1,147 @@
+<div class="basic-info-form">
+  <form class="basic-info-layout">
+    <div class="form-container">
+      <h3>Course Basic Information</h3>
+      <p class="subtitle">Enter the main details about your course</p>
+      <!-- Language Tabs -->
+      <div class="language-section">
+        <div class="language-header">
+          <h4>Course Translations</h4>
+          <div class="add-language-dropdown" *ngIf="getAvailableLanguages().length > 0">
+            <button type="button" class="btn-add-lang" (click)="showAddLangMenu = !showAddLangMenu">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18">
+                <path fill="currentColor" d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
+              </svg>
+              Add Language
+            </button>
+            <div class="add-lang-menu" *ngIf="showAddLangMenu">
+              <div 
+                *ngFor="let lang of getAvailableLanguages()" 
+                class="lang-menu-item"
+                (click)="addLanguage(lang.id); showAddLangMenu = false"
+              >
+                <span class="flag">{{ lang.flag }}</span>
+                {{ lang.name }}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="language-tabs">
+          <div 
+            *ngFor="let lang of formData.courseLangs" 
+            class="lang-tab"
+            [class.active]="currentLangTab === lang.langId"
+            (click)="switchLanguageTab(lang.langId)"
+          >
+            <span class="flag">{{ getLanguageFlag(lang.langId) }}</span>
+            <span class="lang-name">{{ getLanguageName(lang.langId) }}</span>
+            <button 
+              *ngIf="formData.courseLangs.length > 1"
+              type="button" 
+              class="remove-lang-btn" 
+              (click)="removeLanguage(lang.langId); $event.stopPropagation()"
+              title="Remove language"
+            >
+              ×
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Language-specific fields -->
+      <ng-container *ngIf="getCurrentLangData() as currentLang">
+        <!-- Import from English button -->
+        <div class="import-section" *ngIf="canImportFromEnglish()">
+          <button type="button" class="import-from-en-btn" (click)="importFromEnglish()">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18">
+              <path fill="currentColor" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+            </svg>
+            Import from EN
+          </button>
+        </div>
+
+        <!-- Course Title -->
+        <div class="form-group">
+          <label class="required">Course Title ({{ getLanguageName(currentLang.langId) }})</label>
+          <input 
+            type="text" 
+            [(ngModel)]="currentLang.title"
+            name="title_{{currentLang.langId}}"
+            placeholder="e.g., Introduction to Web Development"
+            class="form-control"
+            maxlength="100"
+            required
+          />
+          <div class="char-count">{{ currentLang.title.length }}/100</div>
+        </div>
+
+        <!-- Description -->
+        <div class="form-group">
+          <label class="required">Course Description ({{ getLanguageName(currentLang.langId) }})</label>
+          <textarea 
+            [(ngModel)]="currentLang.description"
+            name="description_{{currentLang.langId}}"
+            rows="5"
+            placeholder="Describe what students will learn in this course..."
+            class="form-control"
+            maxlength="500"
+            required
+          ></textarea>
+          <div class="char-count">{{ currentLang.description.length }}/500</div>
+        </div>
+      </ng-container>
+
+      <!-- Cover Image -->
+      <div class="form-group">
+        <label for="coverImage">Course Image URL</label>
+        <input 
+          type="text" 
+          id="coverImage" 
+          [(ngModel)]="formData.coverImage"
+          name="coverImage"
+          placeholder="https://example.com/image.png"
+          class="form-control"
+        />
+        <small class="help-text">Optional: Link to course thumbnail image</small>
+      </div>
+
+      <!-- Difficulty Level -->
+      <div class="form-group">
+        <label class="required">Difficulty Level</label>
+        <div class="difficulty-selector">
+          <div 
+            *ngFor="let level of difficultyLevels" 
+            class="difficulty-option"
+            [class.selected]="formData.difficulty === level.value"
+            (click)="formData.difficulty = level.value"
+          >
+            <div class="difficulty-stars">
+              <span *ngFor="let star of getDifficultyStars(level.stars)" class="star">★</span>
+            </div>
+            <div class="difficulty-label">{{ level.label }}</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="form-actions">
+      <button type="button" class="btn-secondary" (click)="onCancel()">
+        Cancel
+      </button>
+      <button 
+        type="button" 
+        class="btn-primary" 
+        (click)="onNext()"
+        [disabled]="!isValid()"
+      >
+        Save Course Setup
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20">
+          <path fill="currentColor" d="M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z"/>
+        </svg>
+      </button>
+    </div>
+  </form>
+</div>

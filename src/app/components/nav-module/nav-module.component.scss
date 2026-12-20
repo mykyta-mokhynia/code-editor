@@ -1,0 +1,411 @@
+:host {
+  display: block;
+  margin: 0;
+  padding: 0;
+}
+
+.menu svg path {
+  fill: none;
+  stroke: var(--text-main);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke 0.3s ease;
+
+  // initial variables
+  --length: 24;
+  --offset: -38;
+
+  // connect variables to properties
+  stroke-dasharray: var(--length) var(--total-length);
+  stroke-dashoffset: var(--offset);
+
+  // smooth animation for length and offset changes
+  transition:
+    stroke-dasharray .7s cubic-bezier(.645, .045, .355, 1),
+    stroke-dashoffset .7s cubic-bezier(.645, .045, .355, 1);
+}
+
+// Hidden circle, highlight on hover
+circle {
+  fill: #fff3;
+  opacity: 0;
+}
+
+.menu.back:hover circle {
+  opacity: 1;
+}
+
+.nav-icon-button {
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+}
+
+.nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 20px;
+  background-color: var(--bg-main);
+  border-bottom: 1px solid var(--border-soft);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+  transition: background-color 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+  position: relative;
+
+  [data-theme="dark"] & {
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+  }
+
+  [data-theme="light"] & {
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+  }
+
+  .menu,
+  .icon,
+  .theme-toggle {
+    cursor: pointer;
+
+    svg {
+      width: 28px;
+      height: 28px;
+    }
+  }
+
+  .nav-actions {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .theme-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    transition: background-color 0.2s ease, transform 0.2s ease;
+
+    svg {
+      width: 24px;
+      height: 24px;
+      fill: var(--text-main);
+      transition: fill 0.2s ease;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        background-color: var(--bg-hover);
+        transform: scale(1.1);
+      }
+    }
+
+    &:active {
+      transform: scale(0.95);
+    }
+  }
+
+  .logo {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    img {
+      height: 40px;
+      transition: filter 0.3s ease;
+    }
+  }
+
+  .menu.back {
+    height: 30px;
+    width: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    border-radius: 50%;
+    transition: background-color 0.2s ease;
+
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        background: var(--bg-hover);
+      }
+    }
+
+    // общие "длины" линий
+    .line--1,
+    .line--3 {
+      --total-length: 126.38166809082031;
+    }
+
+    .line--2 {
+      --total-length: 80;
+    }
+
+    // when active state, change variables and allow transition to work
+    &.active {
+
+      .line--1,
+      .line--3 {
+        --offset: -106.1770175568;
+        --length: 10;
+        stroke-dasharray: var(--length) var(--total-length);
+        stroke-dashoffset: var(--offset);
+      }
+    }
+
+    &.no-anim {
+
+      .line--1,
+      .line--2,
+      .line--3 {
+        transition: none;
+      }
+    }
+  }
+
+  .icon {
+    position: relative;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    .user-avatar {
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      border-radius: 50%;
+
+      &:hover {
+        transform: scale(1.1);
+        box-shadow: 0 0 0 3px rgba(124, 77, 255, 0.14);
+      }
+    }
+
+    .user-menu {
+      position: absolute;
+      top: 100%;
+      right: 0;
+      background: var(--bg-surface);
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+      min-width: 160px;
+      z-index: 1000;
+      margin-top: 8px;
+      overflow: hidden;
+      transition: background-color 0.3s ease, box-shadow 0.3s ease;
+
+      [data-theme="dark"] & {
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+      }
+
+      [data-theme="light"] & {
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+      }
+
+      .menu-item {
+        border: none;
+        width: 100%;
+        background: transparent;
+        text-align: left;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 16px;
+        cursor: pointer;
+        transition: background-color 0.2s ease;
+        color: var(--text-main);
+        font-size: 14px;
+
+        @media (hover: hover) and (pointer: fine) {
+          &:hover {
+            background-color: var(--bg-hover);
+          }
+        }
+
+        svg {
+          fill: var(--text-muted);
+          transition: fill 0.2s ease;
+        }
+      }
+    }
+  }
+}
+
+// Фильтр для логотипа в темной теме (глобальный селектор для обхода view encapsulation)
+:host-context([data-theme="dark"]) .logo img,
+::ng-deep [data-theme="dark"] .nav .logo img {
+  filter:
+    brightness(1.25) contrast(1.05) drop-shadow(0 0 6px rgba(124, 77, 255, 0.25));
+}
+
+// Side menu styles
+.side-menu {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: min(320px, 84vw);
+  height: 100dvh;
+  background: var(--bg-surface);
+  // keep fully hidden off-screen; extra -2% avoids shadow sliver
+  transform: translateX(-102%);
+  transition: transform 0.3s ease, background-color 0.3s ease, box-shadow 0.3s ease;
+  z-index: 1001;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 14px 16px;
+
+  &.active {
+    transform: translateX(0);
+    box-shadow: 2px 0 8px rgba(0, 0, 0, 0.2);
+
+    [data-theme="dark"] & {
+      box-shadow: 2px 0 8px rgba(0, 0, 0, 0.5);
+    }
+  }
+}
+
+.side-menu__header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 8px 14px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.side-menu__identity {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  strong {
+    color: var(--text-main);
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  span {
+    margin-top: 2px;
+    color: var(--text-muted);
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+.side-menu__links {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 4px 2px;
+}
+
+.side-menu__section-divider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 6px 2px;
+}
+
+.side-menu__section-divider-line {
+  flex: 1;
+  height: 1px;
+  background: var(--border-soft);
+}
+
+.side-menu__section-divider-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.menu-link {
+  text-decoration: none;
+  color: var(--text-main);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 14px;
+  padding: 10px 10px;
+  border: 1px solid transparent;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: var(--bg-hover);
+      border-color: color-mix(in srgb, var(--border-soft) 80%, transparent);
+      transform: translateX(1px);
+    }
+  }
+}
+
+.menu-link__icon {
+  color: var(--text-muted);
+  font-size: 22px;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+}
+
+.menu-link__content {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.menu-link__title {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.menu-link__subtitle {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.menu-link--active {
+  background: rgba(124, 77, 255, 0.12);
+  border-color: rgba(124, 77, 255, 0.28);
+
+  .menu-link__icon,
+  .menu-link__title {
+    color: var(--brand-accent);
+  }
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 1000;
+}
+
+@media (max-width: 640px) {
+  .side-menu {
+    width: min(340px, 88vw);
+    padding: 14px 10px 14px;
+  }
+
+  .side-menu__links {
+    padding-left: 2px;
+    padding-right: 2px;
+  }
+}

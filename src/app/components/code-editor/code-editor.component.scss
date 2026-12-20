@@ -1,0 +1,1045 @@
+:host {
+  display: block;
+  height: 100%;
+  width: 100%;
+}
+
+.code-editor {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+
+  // Отключаем анимации только для строк кода во время драга, чтобы не перегружать Layout
+  &.is-dragging .stroke-item,
+  &.is-dragging .stroke-row,
+  &.is-dragging .available-block-item {
+    transition: none !important;
+    animation: none !important;
+  }
+
+  &.from-palette {
+    .cdk-drag-placeholder {
+      display: none !important; // Hide the placeholder to prevent height increase when dragging from palette
+    }
+  }
+}
+
+.code-container-scroll {
+  flex: 1; // Занимает все оставшееся пространство
+  overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  overflow-anchor: none; // Disable browser's automatic scroll anchoring to prevent shifts when spacer is added
+  background: var(--bg-main);
+  min-height: 0; // Важно для правильной работы flex с overflow
+  display: flex;
+  flex-direction: column;
+  order: 1; // Отображается первым (сверху)
+  transition: background-color 0.3s ease;
+  padding: 8px 0;
+
+  // Светлая тема - светлый фон вместо прозрачного
+  :host-context([data-theme='light']) & {
+    background: #fafafa;
+  }
+
+  &::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+    display: none;
+  }
+}
+
+.code-container {
+  font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+  background: var(--bg-main);
+  font-size: 14px;
+  line-height: 1.6;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  width: fit-content;
+  min-width: 100%;
+  min-height: 100%;
+  position: relative;
+  padding-bottom: 8px; // Small buffer, the rest is provided by the spacer
+  transition: background-color 0.3s ease;
+
+  // Светлая тема - светлый фон
+  :host-context([data-theme='light']) & {
+    background: #fafafa;
+  }
+}
+
+.stroke-row {
+  display: flex;
+  width: 100%;
+
+  &.placeholder-row {
+    pointer-events: none;
+  }
+}
+
+.stroke-item {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  cursor: default;
+  box-sizing: border-box;
+  flex: 1;
+  background: transparent;
+
+  // Весь элемент является drag handle для desktop
+  &[cdkdrag]:not([cdkdragdisabled]) {
+    user-select: none;
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    touch-action: none;
+  }
+
+  &.collapsible {
+    cursor: pointer;
+  }
+
+  &.active {
+    background: var(--bg-hover);
+  }
+
+  &.placeholder-item {
+    opacity: 0.65;
+    background: var(--bg-hover);
+    border-radius: 4px;
+    border: none; // Removed purple dashed border
+  }
+}
+
+// .stroke-drag-preview is now defined in global.scss to avoid scoping issues during drag
+
+.stroke-drag-placeholder {
+  display: none !important;
+}
+
+.line-number {
+  color: var(--text-muted);
+  text-align: right;
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+  padding-right: 12px;
+  padding-left: 8px;
+  border-right: 1px solid var(--border-soft);
+  /* Граница между номерами и текстом */
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-shrink: 0;
+  min-width: 60px;
+  box-sizing: border-box;
+  background: var(--bg-main);
+  transition: color 0.3s ease, border-color 0.3s ease, background-color 0.3s ease;
+
+  // Светлая тема - светлый фон и темный текст
+  :host-context([data-theme='light']) & {
+    background: #f3f3f3;
+    color: #6a6a6a;
+    border-right-color: #ddd;
+  }
+
+  &.placeholder-number {
+    visibility: hidden;
+  }
+}
+
+.code-line-content {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+
+  // В textMode делаем контейнер кликабельным для выделения строки
+  &.text-mode-clickable {
+    cursor: text;
+  }
+}
+
+.stroke-drag-handle {
+  width: 24px;
+  min-width: 24px;
+  height: 100%;
+  min-height: 32px;
+  user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  background: rgba(86, 156, 214, 0.15);
+  flex-shrink: 0;
+  position: relative;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #569cd6;
+  font-size: 14px;
+  font-weight: bold;
+
+  &::before {
+    content: '⋮⋮';
+  }
+
+  &:hover {
+    background: rgba(86, 156, 214, 0.25);
+  }
+
+  &:active {
+    background: rgba(86, 156, 214, 0.35);
+  }
+}
+
+
+.stroke-text {
+  white-space: pre;
+  transition: opacity 0.15s ease, color 0.3s ease;
+  position: relative;
+  display: block;
+  padding-right: 12px;
+  color: var(--text-main); // Базовый цвет текста
+  cursor: default;
+  line-height: inherit;
+
+  &[cdkdraghandle] {
+    user-select: none; // Предотвращаем выделение текста при drag
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    -webkit-touch-callout: none; // Отключаем долгое нажатие на мобильных
+  }
+
+  &.text-mode {
+    white-space: pre-wrap; // Используем pre-wrap для правильного переноса после HTML тегов
+    cursor: text;
+    outline: none;
+    border: none;
+    background: transparent;
+    min-height: 20px;
+    display: block;
+    width: 100%;
+    padding-right: 12px;
+    color: transparent; // Делаем текст прозрачным, чтобы видеть overlay
+    caret-color: var(--text-main); // Видимый курсор
+    position: relative; // Для z-index
+    z-index: 1; // Поверх overlay
+    pointer-events: auto !important; // ВАЖНО: должен принимать события
+    transition: caret-color 0.3s ease;
+
+    // Светлая тема - черный курсор
+    :host-context([data-theme='light']) & {
+      caret-color: #000;
+    }
+
+    &:focus {
+      outline: none;
+      border: none;
+      box-shadow: none;
+    }
+  }
+
+  // Цвета для синтаксиса (они будут применены через классы от Highlight.js)
+  ::ng-deep {
+
+    // HTML
+    .hljs-tag,
+    .hljs-name {
+      color: #569cd6 !important;
+    }
+
+    .hljs-attr {
+      color: #dcdcaa !important; // HTML атрибуты
+    }
+
+    // CSS specific - properties and values
+    .hljs-attribute {
+      color: #92c5f7 !important; // CSS свойства (color, margin, padding, etc.)
+    }
+
+    .hljs-value {
+      color: #ce9178 !important; // CSS значения
+    }
+
+    .hljs-string {
+      color: #ce9178 !important;
+    }
+
+    .hljs-comment {
+      color: #6a9955 !important;
+      /* Зеленый цвет для комментариев */
+    }
+
+    .hljs-keyword {
+      color: #569cd6 !important;
+    }
+
+    .hljs-number {
+      color: #b5cea8 !important;
+    }
+
+    .hljs-built_in {
+      color: #4ec9b0 !important;
+    }
+
+    // CSS specific styles
+    .hljs-selector {
+      color: #d7ba7d !important;
+      /* Желтый для селекторов */
+    }
+
+    .hljs-selector-class {
+      color: #d7ba7d !important;
+      /* Желтый для классов */
+    }
+
+    .hljs-selector-id {
+      color: #4ec9b0 !important;
+      /* Голубой для ID */
+    }
+
+    .hljs-selector-tag {
+      color: #569cd6 !important;
+      /* Синий для тегов */
+    }
+
+    .hljs-selector-pseudo {
+      color: #c586c0 !important;
+      /* Фиолетовый для псевдо-классов */
+    }
+
+    .hljs-selector-attr {
+      color: #9cdcfe !important;
+      /* Светло-голубой для селектор-атрибутов */
+    }
+
+    .hljs-unit {
+      color: #b5cea8 !important;
+      /* Светло-зеленый для единиц измерения */
+    }
+
+    // Additional CSS styles for better highlighting
+    .hljs-important {
+      color: #ce9178 !important;
+      /* Для !important */
+    }
+
+    .hljs-meta {
+      color: #c586c0 !important;
+      /* Для CSS мета-информации */
+    }
+
+    // JavaScript specific styles
+    .hljs-function {
+      color: #dcdcaa !important;
+      /* Желтый для функций */
+    }
+
+    .hljs-variable {
+      color: #9cdcfe !important;
+      /* Светло-голубой для переменных */
+    }
+
+    .hljs-title {
+      color: #4ec9b0 !important;
+    }
+
+    .hljs-params {
+      color: #d4d4d4 !important;
+    }
+
+    .hljs-property {
+      color: #92c5f7 !important;
+      /* Светло-синий для свойств */
+    }
+  }
+
+  // Адаптация для светлой темы - правильные цвета (VS Code Light палитра)
+  :host-context([data-theme='light']) {
+    ::ng-deep {
+
+      // HTML
+      .hljs-tag,
+      .hljs-name {
+        color: #0000ff !important;
+        /* Синий */
+      }
+
+      .hljs-attr {
+        color: #001080 !important;
+        /* Темно-синий */
+      }
+
+      // CSS specific - properties and values
+      .hljs-attribute {
+        color: #267f99 !important;
+        /* Голубой */
+      }
+
+      .hljs-value {
+        color: #a31515 !important;
+        /* Красный */
+      }
+
+      .hljs-string {
+        color: #a31515 !important;
+        /* Красный */
+      }
+
+      .hljs-comment {
+        color: #008000 !important;
+        /* Зеленый */
+        font-style: italic;
+      }
+
+      .hljs-keyword {
+        color: #0000ff !important;
+        /* Синий */
+      }
+
+      .hljs-number {
+        color: #098658 !important;
+        /* Зеленый */
+      }
+
+      .hljs-built_in {
+        color: #267f99 !important;
+        /* Голубой */
+      }
+
+      // CSS specific styles
+      .hljs-selector {
+        color: #795e26 !important;
+        /* Коричневый */
+      }
+
+      .hljs-selector-class {
+        color: #795e26 !important;
+        /* Коричневый */
+      }
+
+      .hljs-selector-id {
+        color: #267f99 !important;
+        /* Голубой */
+      }
+
+      .hljs-selector-tag {
+        color: #0000ff !important;
+        /* Синий */
+      }
+
+      .hljs-selector-pseudo {
+        color: #811f3f !important;
+        /* Темно-розовый */
+      }
+
+      .hljs-selector-attr {
+        color: #001080 !important;
+        /* Темно-синий */
+      }
+
+      .hljs-unit {
+        color: #098658 !important;
+        /* Зеленый */
+      }
+
+      // Additional CSS styles for better highlighting
+      .hljs-important {
+        color: #a31515 !important;
+        /* Красный */
+      }
+
+      .hljs-meta {
+        color: #811f3f !important;
+        /* Темно-розовый */
+      }
+
+      // JavaScript specific styles
+      .hljs-function {
+        color: #795e26 !important;
+        /* Коричневый */
+      }
+
+      .hljs-variable {
+        color: #001080 !important;
+        /* Темно-синий */
+      }
+
+      .hljs-title {
+        color: #795e26 !important;
+        /* Коричневый */
+      }
+
+      .hljs-params {
+        color: #1e1e1e !important;
+        /* Почти черный */
+      }
+
+      .hljs-property {
+        color: #267f99 !important;
+        /* Голубой */
+      }
+    }
+  }
+
+  &.text-mode {
+    cursor: text;
+    display: inline-block;
+    width: 100%;
+    min-height: 20px;
+  }
+}
+
+// OVERLAY ARCHITECTURE: Контейнер для text-mode с overlay
+.text-mode-container {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: 24px;
+  --editor-line-padding-y: 4px;
+  padding-top: var(--editor-line-padding-y);
+  padding-bottom: var(--editor-line-padding-y);
+  // Отступы применяются через [style.paddingLeft.px] в template
+}
+
+// Overlay для подсветки синтаксиса
+.stroke-text-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none !important; // Не мешает редактированию - ВАЖНО!
+  white-space: pre-wrap; // Используем pre-wrap для правильного переноса после HTML тегов
+  display: block;
+  padding-right: 12px;
+  color: var(--text-main); // Базовый цвет текста
+  overflow: hidden;
+  user-select: none; // Нельзя выделить overlay
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  transition: color 0.3s ease;
+  opacity: 1; // ВАЖНО: не снижать opacity
+  line-height: inherit;
+  // Отступы наследуются от контейнера через padding-left
+
+  // Светлая тема - темный базовый цвет текста
+  :host-context([data-theme='light']) & {
+    color: #1e1e1e;
+    opacity: 1; // НЕ снижать!
+  }
+
+  // Применяем те же стили highlight.js что и для .stroke-text
+  ::ng-deep {
+
+    // HTML
+    .hljs-tag,
+    .hljs-name {
+      color: #569cd6 !important;
+    }
+
+    .hljs-attr {
+      color: #dcdcaa !important; // HTML атрибуты
+    }
+
+    // CSS specific - properties and values
+    .hljs-attribute {
+      color: #92c5f7 !important; // CSS свойства (color, margin, padding, etc.)
+    }
+
+    .hljs-value {
+      color: #ce9178 !important; // CSS значения
+    }
+
+    .hljs-string {
+      color: #ce9178 !important;
+    }
+
+    .hljs-comment {
+      color: #6a9955 !important;
+      /* Зеленый цвет для комментариев */
+    }
+
+    .hljs-keyword {
+      color: #569cd6 !important;
+    }
+
+    .hljs-number {
+      color: #b5cea8 !important;
+    }
+
+    .hljs-built_in {
+      color: #4ec9b0 !important;
+    }
+
+    // CSS specific styles
+    .hljs-selector {
+      color: #d7ba7d !important;
+      /* Желтый для селекторов */
+    }
+
+    .hljs-selector-class {
+      color: #d7ba7d !important;
+      /* Желтый для классов */
+    }
+
+    .hljs-selector-id {
+      color: #4ec9b0 !important;
+      /* Голубой для ID */
+    }
+
+    .hljs-selector-tag {
+      color: #569cd6 !important;
+      /* Синий для тегов */
+    }
+
+    .hljs-selector-pseudo {
+      color: #c586c0 !important;
+      /* Фиолетовый для псевдо-классов */
+    }
+
+    .hljs-selector-attr {
+      color: #9cdcfe !important;
+      /* Светло-голубой для селектор-атрибутов */
+    }
+
+    .hljs-unit {
+      color: #b5cea8 !important;
+      /* Светло-зеленый для единиц измерения */
+    }
+
+    // Additional CSS styles for better highlighting
+    .hljs-important {
+      color: #ce9178 !important;
+      /* Для !important */
+    }
+
+    .hljs-meta {
+      color: #c586c0 !important;
+      /* Для CSS мета-информации */
+    }
+
+    // JavaScript specific styles
+    .hljs-function {
+      color: #dcdcaa !important;
+      /* Желтый для функций */
+    }
+
+    .hljs-variable {
+      color: #9cdcfe !important;
+      /* Светло-голубой для переменных */
+    }
+
+    .hljs-title {
+      color: #4ec9b0 !important;
+    }
+
+    .hljs-params {
+      color: #d4d4d4 !important;
+    }
+
+    .hljs-property {
+      color: #92c5f7 !important;
+      /* Светло-синий для свойств */
+    }
+  }
+
+  // Адаптация для светлой темы - правильные цвета (VS Code Light палитра)
+  :host-context([data-theme='light']) {
+    ::ng-deep {
+
+      // HTML
+      .hljs-tag,
+      .hljs-name {
+        color: #0000ff !important;
+        /* Синий */
+      }
+
+      .hljs-attr {
+        color: #001080 !important;
+        /* Темно-синий */
+      }
+
+      // CSS specific - properties and values
+      .hljs-attribute {
+        color: #267f99 !important;
+        /* Голубой */
+      }
+
+      .hljs-value {
+        color: #a31515 !important;
+        /* Красный */
+      }
+
+      .hljs-string {
+        color: #a31515 !important;
+        /* Красный */
+      }
+
+      .hljs-comment {
+        color: #008000 !important;
+        /* Зеленый */
+        font-style: italic;
+      }
+
+      .hljs-keyword {
+        color: #0000ff !important;
+        /* Синий */
+      }
+
+      .hljs-number {
+        color: #098658 !important;
+        /* Зеленый */
+      }
+
+      .hljs-built_in {
+        color: #267f99 !important;
+        /* Голубой */
+      }
+
+      // CSS specific styles
+      .hljs-selector {
+        color: #795e26 !important;
+        /* Коричневый */
+      }
+
+      .hljs-selector-class {
+        color: #795e26 !important;
+        /* Коричневый */
+      }
+
+      .hljs-selector-id {
+        color: #267f99 !important;
+        /* Голубой */
+      }
+
+      .hljs-selector-tag {
+        color: #0000ff !important;
+        /* Синий */
+      }
+
+      .hljs-selector-pseudo {
+        color: #811f3f !important;
+        /* Темно-розовый */
+      }
+
+      .hljs-selector-attr {
+        color: #001080 !important;
+        /* Темно-синий */
+      }
+
+      .hljs-unit {
+        color: #098658 !important;
+        /* Зеленый */
+      }
+
+      // Additional CSS styles for better highlighting
+      .hljs-important {
+        color: #a31515 !important;
+        /* Красный */
+      }
+
+      .hljs-meta {
+        color: #811f3f !important;
+        /* Темно-розовый */
+      }
+
+      // JavaScript specific styles
+      .hljs-function {
+        color: #795e26 !important;
+        /* Коричневый */
+      }
+
+      .hljs-variable {
+        color: #001080 !important;
+        /* Темно-синий */
+      }
+
+      .hljs-title {
+        color: #795e26 !important;
+        /* Коричневый */
+      }
+
+      .hljs-params {
+        color: #1e1e1e !important;
+        /* Почти черный */
+      }
+
+      .hljs-property {
+        color: #267f99 !important;
+        /* Голубой */
+      }
+    }
+  }
+}
+
+
+// Highlight.js базовые стили
+:host ::ng-deep .hljs {
+  background: transparent !important;
+  padding: 0 !important;
+  display: inline !important;
+}
+
+/* Action buttons */
+.action-buttons-inline {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  margin-left: 8px;
+  padding-right: 12px;
+  flex-shrink: 0; // Не позволяем кнопкам сжиматься
+}
+
+.action-btn {
+  background: var(--bg-card);
+  border: 1px solid var(--border-soft);
+  border-radius: 4px;
+  padding: 4px 8px;
+  cursor: pointer;
+  font-size: 14px;
+  transition: all 0.2s ease;
+  color: var(--text-main);
+
+  &:hover {
+    background: var(--bg-hover);
+    border-color: var(--border-soft);
+  }
+
+  &:active {
+    transform: scale(0.95);
+  }
+}
+
+.delete-btn:hover {
+  background: var(--bg-hover);
+  border-color: var(--brand-accent);
+}
+
+.collapse-btn:hover {
+  background: var(--bg-hover);
+  border-color: var(--brand-accent);
+}
+
+.code-available-container {
+  width: 100%;
+  border-top: 1px solid var(--border-soft);
+  padding: 16px;
+  background: var(--bg-main);
+  height: 250px; // Фиксированная высота 200-300px (среднее значение)
+  min-height: 250px;
+  max-height: 250px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex-shrink: 0; // Не сжимается
+  flex-grow: 0; // Не растет
+  order: 2; // Отображается вторым (внизу)
+  transition: background-color 0.3s ease, border-color 0.3s ease;
+
+  // Скрываем контейнер в textMode
+  &.hidden-in-text-mode {
+    display: none;
+  }
+
+  &::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+    display: none;
+  }
+
+  .available-blocks-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+    gap: 16px;
+  }
+
+  .available-blocks-title {
+    font-weight: 600;
+    font-size: 14px;
+    color: var(--text-main);
+    white-space: nowrap;
+    transition: color 0.3s ease;
+  }
+
+  .search-input {
+    flex: 1;
+    max-width: 300px;
+    padding: 8px 12px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-soft);
+    border-radius: 4px;
+    color: var(--text-main);
+    font-size: 13px;
+    font-family: inherit;
+    outline: none;
+    transition: all 0.2s;
+
+    &::placeholder {
+      color: var(--text-muted);
+    }
+
+    &:focus {
+      border-color: var(--brand-accent);
+      background: var(--bg-hover);
+    }
+  }
+
+  .available-blocks-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow-y: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    margin-right: -8px;
+    padding-right: 8px;
+    flex: 1;
+    min-height: 0; // Важно для правильной работы overflow в flex-контейнере
+
+    &::-webkit-scrollbar {
+      width: 0;
+      height: 0;
+      display: none;
+    }
+
+    .available-block-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 6px 12px;
+      min-height: 32px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-radius: 4px;
+      transition: all 0.2s ease;
+      font-family: 'Fira Code', 'Menlo', monospace;
+      user-select: none;
+      -webkit-user-select: none;
+
+      .drag-handle {
+        display: flex;
+        align-items: center;
+        flex: 1;
+        height: 100%;
+      }
+
+      &:hover {
+        border-color: var(--brand-accent);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+      }
+
+      &.available {
+        border-color: var(--brand-accent);
+
+        &:hover {
+          border-color: var(--brand-main);
+          background: var(--bg-hover);
+        }
+      }
+
+      &.used-up {
+        border-color: var(--text-muted);
+        background: var(--bg-surface);
+        opacity: 0.6;
+
+        .block-count {
+          color: var(--text-muted);
+          font-weight: 600;
+        }
+      }
+
+      .block-preview {
+        flex: 1;
+        color: var(--text-main);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        transition: color 0.3s ease;
+      }
+
+      .block-meta {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 12px;
+      }
+
+
+      .block-count {
+        color: var(--text-muted);
+        transition: color 0.3s ease;
+
+        &.unlimited {
+          color: var(--brand-accent);
+          font-weight: 600;
+        }
+      }
+    }
+  }
+}
+
+:host-context(.workspace--mobile) .available-blocks-list {
+  // Небольшой хвост скролла: теги могут заходить под нижние кнопки,
+  // но список докручивается свободно до конца.
+  padding-bottom: calc(12px + var(--editor-mobile-task-scroll-clearance, 0px));
+  scroll-padding-bottom: calc(12px + var(--editor-mobile-task-scroll-clearance, 0px));
+}
+
+:host-context(.workspace--mobile) .code-editor--text-mode .code-container-scroll {
+  // Correct Code (text mode) получает собственный нижний буфер для полного докрута.
+  padding-bottom: var(--editor-mobile-task-scroll-clearance, 0px);
+  scroll-padding-bottom: var(--editor-mobile-task-scroll-clearance, 0px);
+}
+
+:host-context(.workspace--mobile) .code-editor--text-mode .code-container {
+  padding-bottom: var(--editor-mobile-task-scroll-clearance, 0px);
+}
+
+:host-context(.workspace--mobile) .code-editor--text-mode .code-container::after {
+  content: '';
+  display: block;
+  flex: 0 0 auto;
+  height: var(--editor-mobile-task-scroll-clearance, 0px);
+}
+
+.cdk-drag-placeholder {
+  visibility: hidden !important;
+}
+
+.code-drop-spacer {
+  flex: 0 0 auto;
+  height: 0;
+  display: none;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+
+  .line-number {
+    opacity: 0;
+  }
+
+  &.active-palette {
+    display: block;
+    height: 32px;
+    opacity: 1;
+    pointer-events: auto;
+
+    .line-number {
+      opacity: 1;
+    }
+  }
+}

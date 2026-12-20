@@ -1,0 +1,15 @@
+<section class="error-shell">
+  <article class="error-card">
+    <p class="error-code">{{ viewModel.statusCode }}</p>
+    <span class="material-icons error-icon" aria-hidden="true">{{ viewModel.icon }}</span>
+    <p class="eyebrow">{{ viewModel.eyebrow }}</p>
+    <h1>{{ viewModel.title }}</h1>
+    <p class="description">{{ viewModel.description }}</p>
+
+    <div class="actions">
+      <button type="button" class="btn btn--primary" (click)="goHome()">Go home</button>
+      <button type="button" class="btn btn--ghost" (click)="retry()">{{ viewModel.retryLabel }}</button>
+      <button type="button" class="btn btn--plain" (click)="goBack()">Go back</button>
+    </div>
+  </article>
+</section>

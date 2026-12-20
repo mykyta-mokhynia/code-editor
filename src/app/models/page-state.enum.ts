@@ -1,0 +1,11 @@
+export enum PageState {
+  SIGNIN,
+  SIGNUP,
+  FORGOTPASSWORD,
+  COURSES,
+  LEVELS,
+  LEVEL,
+  SUB_LEVEL,
+  TEST,
+  ADMIN
+} 

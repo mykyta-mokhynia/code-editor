@@ -1,0 +1,50 @@
+<div class="home-page">
+  <!-- Main Content -->
+  <div *ngIf="currentUserComplete" class="content">
+    <ng-container [ngSwitch]="viewState">
+      <ng-container *ngSwitchCase="'courses'">
+        <courses
+          *ngIf="!isOpeningCourseFromRoute"
+          [userId]="currentUserComplete.user.id"
+          [userLastLangId]="currentUserComplete.user.lastLangId"
+          (startCourseRequested)="onStartCourse($event)">
+        </courses>
+      </ng-container>
+      <levels
+        *ngSwitchCase="'levels'"
+        [sections]="selectedSections || []"
+        (chooseSubLevel)="onChooseSubLevel($event)">
+      </levels>
+      <level
+        #levelComponent
+        *ngSwitchCase="'level'"
+        [levelId]="selectedLevelId"
+        [levelOrderInSection]="selectedLevelOrderInSection"
+        [levelSectionOrder]="selectedLevelSectionOrder"
+        [levelSectionTitle]="selectedLevelSection"
+        [courseTitle]="selectedCourse?.courseLang?.[0]?.title"
+        [subLevels]="selectedSubLevels"
+        [userId]="currentUserComplete.user.id"
+        [isLevelCompleted]="getSelectedLevelCompletionStatus()"
+        (goBack)="goBackToLevels()"
+        (levelCompleted)="onLevelCompleted($event)">
+      </level>
+    </ng-container>
+    
+    <!-- Pop-up loading overlay -->
+    <div *ngIf="loadingPage" class="loading-popup-overlay" [@fadeInOut]>
+      <ng-container [ngSwitch]="loadingPage">
+        <ng-container *ngSwitchCase="'level'">
+          <div class="loading-popup-vertical">
+            <h1 class="loading-title">{{ selectedCourse?.courseLang?.[0]?.title }}</h1>
+            <h3 class="loading-section">{{ selectedLevelSection }}</h3>
+            <p class="loading-level">Level {{ selectedLevelOrderInSection }}</p>
+          </div>
+        </ng-container>
+        <ng-container *ngSwitchDefault>
+          <h1 class="loading-title">{{ selectedCourse?.courseLang?.[0]?.title }}</h1>
+        </ng-container>
+      </ng-container>
+    </div>
+  </div>
+</div> 

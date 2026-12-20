@@ -1,0 +1,157 @@
+<div class="levels-editor">
+  <div class="editor-header">
+    <h3>Levels & Sections</h3>
+    <p class="subtitle">Organize your course into sections and levels</p>
+    <button class="btn-add" (click)="openAddDialog()">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20">
+        <path fill="currentColor" d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
+      </svg>
+      Add Level
+    </button>
+  </div>
+
+  <!-- Levels List -->
+  <div class="levels-container">
+    <div *ngIf="levelsList.length === 0" class="empty-state">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="64" height="64">
+        <path fill="currentColor" d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V5h14v14zM7 10h2v7H7zm4-3h2v10h-2zm4 6h2v4h-2z"/>
+      </svg>
+      <p>No levels yet</p>
+      <button class="btn-primary-small" (click)="openAddDialog()">Add First Level</button>
+    </div>
+
+    <!-- Section Groups -->
+    <div *ngFor="let group of sectionGroups" class="section-group">
+      <div class="section-header" (click)="toggleSection(group)">
+        <div class="section-info">
+          <h4>{{ group.section }}</h4>
+          <span class="level-count">{{ group.levels.length }} level(s)</span>
+        </div>
+        <svg class="collapse-icon" [class.collapsed]="group.collapsed" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+          <path fill="currentColor" d="M7 10l5 5 5-5z"/>
+        </svg>
+      </div>
+
+      <div class="section-levels" [class.collapsed]="group.collapsed">
+        <div *ngFor="let level of group.levels; let i = index; let first = first; let last = last" class="level-item">
+          <div class="level-number">{{ getLevelNumber(group, level) }}</div>
+          
+          <div class="level-content">
+            <div class="level-title">Level {{ level.orderNum }}</div>
+            <div class="level-meta">
+              <span class="meta-item">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16">
+                  <path fill="currentColor" d="M20 6h-2.18c.11-.31.18-.65.18-1 0-1.66-1.34-3-3-3-1.05 0-1.96.54-2.5 1.35l-.5.67-.5-.68C10.96 2.54 10.05 2 9 2 7.34 2 6 3.34 6 5c0 .35.07.69.18 1H4c-1.11 0-1.99.89-1.99 2L2 19c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V8c0-1.11-.89-2-2-2zm-5-2c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zM9 4c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm11 15H4v-2h16v2zm0-5H4V8h5.08L7 10.83 8.62 12 11 8.76l1-1.36 1 1.36L15.38 12 17 10.83 14.92 8H20v6z"/>
+                </svg>
+                Order: {{ level.orderNum }}
+              </span>
+            </div>
+          </div>
+
+          <div class="level-actions">
+            <button class="btn-icon" (click)="moveLevel(levelsList.indexOf(level), 'up')" [disabled]="first" title="Move Up">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18">
+                <path fill="currentColor" d="M7.41 15.41L12 10.83l4.59 4.58L18 14l-6-6-6 6z"/>
+              </svg>
+            </button>
+            <button class="btn-icon" (click)="moveLevel(levelsList.indexOf(level), 'down')" [disabled]="last" title="Move Down">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18">
+                <path fill="currentColor" d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/>
+              </svg>
+            </button>
+            <button class="btn-icon btn-edit" (click)="openEditDialog(levelsList.indexOf(level))" title="Edit">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18">
+                <path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
+              </svg>
+            </button>
+            <button class="btn-icon btn-delete" (click)="deleteLevel(levelsList.indexOf(level))" title="Delete">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18">
+                <path fill="currentColor" d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Action Buttons -->
+  <div class="form-actions">
+    <button type="button" class="btn-secondary" (click)="onCancel()">
+      Cancel
+    </button>
+    <button type="button" class="btn-secondary" (click)="onBack()">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20">
+        <path fill="currentColor" d="M15.41 16.59L10.83 12l4.58-4.59L14 6l-6 6 6 6 1.41-1.41z"/>
+      </svg>
+      Back
+    </button>
+    <button type="button" class="btn-primary" (click)="onNext()" [disabled]="levelsList.length === 0">
+      Next: Content
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20">
+        <path fill="currentColor" d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6-1.41-1.41z"/>
+      </svg>
+    </button>
+  </div>
+</div>
+
+<!-- Add/Edit Dialog -->
+<div class="modal-overlay" *ngIf="showAddDialog" (click)="closeDialog()">
+  <div class="modal-dialog" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h3>{{ editingIndex !== null ? 'Edit Level' : 'Add New Level' }}</h3>
+      <button class="close-btn" (click)="closeDialog()">×</button>
+    </div>
+
+    <div class="modal-body">
+      <!-- Language Tabs -->
+      <div class="language-tabs-modal">
+        <div 
+          *ngFor="let lang of languages" 
+          class="lang-tab-modal"
+          [class.active]="currentLangTab === lang.id"
+          (click)="switchLanguageTab(lang.id)"
+        >
+          <span class="flag">{{ lang.flag }}</span>
+          <span class="lang-name">{{ lang.name }}</span>
+        </div>
+      </div>
+
+      <!-- Section Name (per language) -->
+      <ng-container *ngIf="getCurrentLangData() as currentLang">
+        <div class="form-group">
+          <label class="required">Section Name ({{ getLanguageName(currentLang.langId) }})</label>
+          <input 
+            type="text" 
+            [(ngModel)]="currentLang.section"
+            name="section_{{currentLang.langId}}"
+            placeholder="e.g., Introduction, Basics, Advanced Topics"
+            class="form-control"
+          />
+          <small class="help-text">Levels with the same section name will be grouped together</small>
+        </div>
+      </ng-container>
+
+      <div class="form-group">
+        <label for="orderNum" class="required">Order Number</label>
+        <input 
+          type="number" 
+          id="orderNum" 
+          [(ngModel)]="newLevel.orderNum"
+          name="orderNum"
+          min="1"
+          class="form-control"
+        />
+        <small class="help-text">Determines the order of this level in the course</small>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn-secondary" (click)="closeDialog()">Cancel</button>
+      <button type="button" class="btn-primary" (click)="saveLevel()">
+        {{ editingIndex !== null ? 'Update' : 'Add' }} Level
+      </button>
+    </div>
+  </div>
+</div>
+

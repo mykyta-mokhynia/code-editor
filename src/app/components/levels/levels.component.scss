@@ -1,0 +1,347 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  min-height: 0;
+  box-sizing: border-box;
+}
+
+.levels-container-wrapper {
+  padding: 24px;
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  min-height: 0;
+  box-sizing: border-box;
+  width: 100%;
+  background: var(--bg-main);
+  transition: background-color 0.3s ease;
+  padding-bottom: 24px;
+
+  @media (max-width: 768px) {
+    padding: 16px;
+    padding-bottom: 16px;
+  }
+
+  // Кастомный скроллбар
+  &::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: var(--bg-surface);
+    border-radius: 4px;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: var(--border-soft);
+    border-radius: 4px;
+    transition: background-color 0.3s ease;
+
+    &:hover {
+      background: var(--bg-hover);
+    }
+  }
+}
+
+.section-group {
+  margin-bottom: 64px;
+  max-width: 800px;
+  margin-left: auto;
+  margin-right: auto;
+  width: 100%;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+}
+
+.section-header {
+  margin-bottom: 32px;
+  text-align: center;
+}
+
+.section-title {
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin: 0;
+  transition: color 0.3s ease;
+}
+
+// Вертикальный путь
+.path {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 40px;
+  position: relative;
+  padding: 0 120px; // Больше места для позиций
+  min-height: 200px;
+}
+
+// Узел - базовая стилизация
+.node {
+  position: relative;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transition: transform 0.3s ease;
+  width: 100%;
+  max-width: fit-content;
+
+  &.locked {
+    cursor: not-allowed;
+  }
+}
+
+// 7 разных позиций для узлов (создают извилистый путь)
+.node.pos-0 {
+  align-self: flex-start;
+  margin-left: 0;
+}
+
+.node.pos-1 {
+  align-self: flex-start;
+  margin-left: 40px;
+}
+
+.node.pos-2 {
+  align-self: flex-start;
+  margin-left: 80px;
+}
+
+.node.pos-3 {
+  align-self: center;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.node.pos-4 {
+  align-self: flex-end;
+  margin-right: 80px;
+}
+
+.node.pos-5 {
+  align-self: flex-end;
+  margin-right: 40px;
+}
+
+.node.pos-6 {
+  align-self: flex-end;
+  margin-right: 0;
+}
+
+// Соединительная кривая между узлами (SVG)
+.connector-svg {
+  position: absolute;
+  top: -40px;
+  left: 50%;
+  width: 100%;
+  height: 40px;
+  transform: translateX(-50%);
+  z-index: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.connector-path {
+  fill: none;
+  stroke: var(--border-soft);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke 0.3s ease;
+
+  &.completed {
+    stroke: var(--progress-main);
+  }
+}
+
+// Круг узла - увеличен в 1.5 раза
+.circle {
+  width: 84px; // 56 * 1.5
+  height: 84px;
+  border-radius: 50%;
+  background: var(--bg-card);
+  border: 3px solid var(--border-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  z-index: 2;
+  transition: all 0.3s ease;
+}
+
+// Состояние: завершен
+.node.completed .circle {
+  background: var(--progress-main);
+  border-color: var(--progress-main);
+  box-shadow: 0 0 0 0 rgba(124, 77, 255, 0);
+}
+
+// Состояние: активный
+.node.active .circle {
+  background: var(--brand-accent);
+  border-color: var(--brand-accent);
+  box-shadow: 0 0 0 8px rgba(124, 77, 255, 0.25);
+
+  [data-theme="light"] & {
+    box-shadow: 0 0 0 8px rgba(124, 77, 255, 0.15);
+  }
+}
+
+// Состояние: заблокирован
+.node.locked .circle {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+// Hover эффекты
+.node:not(.locked):hover .circle {
+  transform: scale(1.1);
+  transition: transform 0.2s ease;
+}
+
+.node.active:not(.locked):hover .circle {
+  box-shadow: 0 0 0 10px rgba(124, 77, 255, 0.3);
+
+  [data-theme="light"] & {
+    box-shadow: 0 0 0 10px rgba(124, 77, 255, 0.2);
+  }
+}
+
+// Иконка замка - увеличенная в 1.5 раза
+.lock-icon {
+  width: 42px; // 28 * 1.5
+  height: 42px;
+  fill: var(--text-muted);
+  transition: fill 0.3s ease;
+}
+
+// Галочка для завершенных уровней - увеличенная в 1.5 раза
+.checkmark {
+  color: var(--text-invert);
+  font-size: 48px; // 32 * 1.5
+  font-weight: bold;
+  line-height: 1;
+}
+
+// Номер уровня - увеличенный в 1.5 раза
+.level-number {
+  color: var(--text-invert);
+  font-size: 36px; // 24 * 1.5
+  font-weight: 700;
+  line-height: 1;
+  transition: color 0.3s ease;
+}
+
+// Адаптация для мобильных устройств
+@media (max-width: 768px) {
+
+  .section-group {
+    margin-bottom: 48px;
+    max-width: 100%;
+  }
+
+  .path {
+    gap: 44px;
+    padding: 0 60px;
+  }
+
+  .circle {
+    width: 78px; // немного меньше на мобильных
+    height: 78px;
+  }
+
+  .checkmark {
+    font-size: 42px;
+  }
+
+  .level-number {
+    font-size: 32px;
+  }
+
+  .lock-icon {
+    width: 39px;
+    height: 39px;
+  }
+
+  .connector-svg {
+    height: 44px;
+    top: -44px;
+  }
+
+  // Меньшие смещения для мобильных
+  .node.pos-1 {
+    margin-left: 20px;
+  }
+
+  .node.pos-2 {
+    margin-left: 40px;
+  }
+
+  .node.pos-4 {
+    margin-right: 40px;
+  }
+
+  .node.pos-5 {
+    margin-right: 20px;
+  }
+}
+
+// Адаптация для десктопа (больше пространства)
+@media (min-width: 1200px) {
+  .section-group {
+    max-width: 900px;
+  }
+
+  .path {
+    gap: 44px;
+    padding: 0 160px;
+  }
+
+  .circle {
+    width: 96px; // еще больше на десктопе
+    height: 96px;
+  }
+
+  .checkmark {
+    font-size: 54px;
+  }
+
+  .level-number {
+    font-size: 42px;
+  }
+
+  .lock-icon {
+    width: 48px;
+    height: 48px;
+  }
+
+  .connector-svg {
+    height: 44px;
+    top: -44px;
+  }
+
+  // Большие смещения для десктопа
+  .node.pos-1 {
+    margin-left: 60px;
+  }
+
+  .node.pos-2 {
+    margin-left: 120px;
+  }
+
+  .node.pos-4 {
+    margin-right: 120px;
+  }
+
+  .node.pos-5 {
+    margin-right: 60px;
+  }
+}

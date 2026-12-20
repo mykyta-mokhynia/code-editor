@@ -1,0 +1,92 @@
+<div class="courses-wrapper">
+  <div class="cards-container">
+    <div *ngIf="filteredCourses.length === 0 && !loading" class="no-courses">
+      <div class="no-courses-content">
+        <span class="material-icons">search_off</span>
+        <p>No courses available for your language preference.</p>
+      </div>
+    </div>
+    <div *ngFor="let course of filteredCourses" (click)="openCourseModal(course, $event)" class="card touch-card">
+      <input type="checkbox" class="favorite-checkbox" (click)="toggleFavorite(course, $event)"
+        [checked]="course.userCourse?.isFavourite">
+      <svg class="heart-svg" viewBox="-50 -50 612 612" xmlns="http://www.w3.org/2000/svg"
+        (click)="toggleFavorite(course, $event); $event.stopPropagation()">
+        <path class="heart-path"
+          d="M47.6 300.4L228.3 469.1c7.5 7 17.4 10.9 27.7 10.9s20.2-3.9 27.7-10.9L464.4 300.4c30.4-28.3 47.6-68 47.6-109.5v-5.8c0-69.9-50.5-129.5-119.4-141C347 36.5 300.6 51.4 268 84L256 96 244 84c-32.6-32.6-79-47.5-124.6-39.9C50.5 55.6 0 115.2 0 185.1v5.8c0 41.5 17.2 81.2 47.6 109.5z" />
+        <path class="pink-heart"
+          d="M47.6 300.4L228.3 469.1c7.5 7 17.4 10.9 27.7 10.9s20.2-3.9 27.7-10.9L464.4 300.4c30.4-28.3 47.6-68 47.6-109.5v-5.8c0-69.9-50.5-129.5-119.4-141C347 36.5 300.6 51.4 268 84L256 96 244 84c-32.6-32.6-79-47.5-124.6-39.9C50.5 55.6 0 115.2 0 185.1v5.8c0 41.5 17.2 81.2 47.6 109.5z" />
+      </svg>
+      <div class="card-content">
+        <div class="card-title-block">
+          <h3>{{ course.courseLang?.[0]?.title || 'Untitled Course' }}</h3>
+        </div>
+        <div class="difficulty-block">
+          <span class="difficulty-label" title="Difficulty">Difficulty: </span>
+          <span *ngFor="let star of getDifficultyStars(course.course.difficulty || 0)" class="star">★</span>
+        </div>
+        <div class="progress-block">
+          <span class="progress-label" title="Progress">
+            Progress:
+            <span class="progress-value">
+              {{ course.userCourse?.levelsComplete || 0 }}/{{ course.course.levelCount }}
+            </span>
+          </span>
+          <div class="progress-bar-container">
+            <div class="progress-bar-bg">
+              <div class="progress-bar-fill"
+                [style.width]="((course.userCourse?.levelsComplete || 0) / course.course.levelCount * 100) + '%'">
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Course Modal -->
+  <div class="modal-overlay" *ngIf="showModal" (click)="closeModal()">
+    <div class="modal-content" (click)="$event.stopPropagation()">
+      <button class="close-button" (click)="closeModal()">×</button>
+
+      <div class="modal-header">
+        <div class="header-content">
+          <h1 class="course-title">{{ selectedCourse?.courseLang?.[0]?.title || 'Untitled Course' }}</h1>
+          <div class="course-meta">
+            <div class="difficulty-block">
+              <span class="difficulty-label">Difficulty:</span>
+              <span *ngFor="let star of getDifficultyStars(selectedCourse?.course.difficulty || 0)"
+                class="star">★</span>
+            </div>
+            <div class="progress-info">
+              <span class="progress-label">Progress:</span>
+              <span class="progress-value">
+                {{ selectedCourse?.userCourse?.levelsComplete || 0 }}/{{ selectedCourse?.course.levelCount }}
+              </span>
+            </div>
+          </div>
+        </div>
+        <div class="progress-bar-container">
+          <div class="progress-bar-bg">
+            <div class="progress-bar-fill"
+              [style.width]="((selectedCourse?.userCourse?.levelsComplete || 0) / selectedCourse?.course.levelCount * 100) + '%'">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-body">
+        <div class="description-section">
+          <h3 class="description-title">About this course</h3>
+          <p class="course-description">{{ selectedCourse?.courseLang?.[0]?.description || 'No description available.'
+            }}</p>
+        </div>
+      </div>
+
+      <div class="action-section">
+        <button class="start-button" (click)="startCourse()">
+          <span class="start-button-label">{{ getStartButtonLabel() }}</span>
+          <span class="start-button-icon" aria-hidden="true">→</span>
+        </button>
+      </div>
+    </div>
+  </div>

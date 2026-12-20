@@ -1,0 +1,194 @@
+<div class="content-step">
+  <div class="step-container">
+    <!-- Language Tabs -->
+    <div class="language-section">
+      <div class="language-tabs">
+        <div 
+          *ngFor="let lang of languages" 
+          class="lang-tab"
+          [class.active]="currentLangTab === lang.id"
+          (click)="switchLanguageTab(lang.id)"
+        >
+          <span class="flag">{{ lang.flag }}</span>
+          <span class="lang-name">{{ lang.name }}</span>
+        </div>
+      </div>
+    </div>
+
+    <ng-container *ngIf="getCurrentLangData() as currentLang">
+      <!-- Content Editor Section -->
+      <div class="editor-section">
+        <h3>Lesson Content ({{ getLanguageName(currentLang.langId) }})</h3>
+        <p class="subtitle">Craft theory, explanations, and context for this sublevel.</p>
+
+        <!-- TipTap Toolbar -->
+        <div class="toolbar">
+          <div class="toolbar-group">
+            <button 
+              type="button"
+              (click)="toggleBold()" 
+              [class.active]="isActive('bold')"
+              title="Bold (Ctrl+B)">
+              <strong>B</strong>
+            </button>
+            <button 
+              type="button"
+              (click)="toggleItalic()" 
+              [class.active]="isActive('italic')"
+              title="Italic (Ctrl+I)">
+              <em>I</em>
+            </button>
+            <button 
+              type="button"
+              (click)="toggleStrike()" 
+              [class.active]="isActive('strike')"
+              title="Strikethrough">
+              <s>S</s>
+            </button>
+            <button 
+              type="button"
+              (click)="toggleCode()" 
+              [class.active]="isActive('code')"
+              title="Inline Code">
+              &lt;/&gt;
+            </button>
+          </div>
+
+          <div class="toolbar-separator"></div>
+
+          <div class="toolbar-group">
+            <button 
+              type="button"
+              (click)="toggleHeading(1)" 
+              [class.active]="isActive('heading', { level: 1 })"
+              title="Heading 1">
+              H1
+            </button>
+            <button 
+              type="button"
+              (click)="toggleHeading(2)" 
+              [class.active]="isActive('heading', { level: 2 })"
+              title="Heading 2">
+              H2
+            </button>
+            <button 
+              type="button"
+              (click)="toggleHeading(3)" 
+              [class.active]="isActive('heading', { level: 3 })"
+              title="Heading 3">
+              H3
+            </button>
+          </div>
+
+          <div class="toolbar-separator"></div>
+
+          <div class="toolbar-group">
+            <button 
+              type="button"
+              (click)="toggleBulletList()" 
+              [class.active]="isActive('bulletList')"
+              title="Bullet List">
+              •••
+            </button>
+            <button 
+              type="button"
+              (click)="toggleOrderedList()" 
+              [class.active]="isActive('orderedList')"
+              title="Ordered List">
+              1.2.3
+            </button>
+            <button 
+              type="button"
+              (click)="toggleBlockquote()" 
+              [class.active]="isActive('blockquote')"
+              title="Blockquote">
+              "
+            </button>
+            <button 
+              type="button"
+              (click)="setHorizontalRule()" 
+              title="Horizontal Rule">
+              —
+            </button>
+          </div>
+
+          <div class="toolbar-separator"></div>
+
+          <div class="toolbar-group code-block-group">
+            <button 
+              type="button"
+              (click)="toggleCodeBlock()" 
+              [class.active]="isActive('codeBlock')"
+              title="Code Block">
+              {{ '{' }} {{ '}' }}
+            </button>
+            <select 
+              [(ngModel)]="currentLanguage"
+              (change)="setCodeBlockLanguage(currentLanguage)"
+              class="language-select"
+              title="Programming Language">
+              <option *ngFor="let lang of availableLanguages" [value]="lang.value">
+                {{ lang.label }}
+              </option>
+            </select>
+          </div>
+
+          <div class="toolbar-separator"></div>
+
+          <div class="toolbar-group">
+            <button type="button" (click)="undo()" title="Undo (Ctrl+Z)">↶</button>
+            <button type="button" (click)="redo()" title="Redo (Ctrl+Y)">↷</button>
+          </div>
+        </div>
+
+        <!-- TipTap Editor -->
+        <div class="editor-wrapper">
+          <div #contentEditorElement class="editor"></div>
+        </div>
+      </div>
+
+      <div class="task-settings">
+        <div class="task-settings-header">
+          <h3>Coding Task</h3>
+          <label class="switch">
+            <input type="checkbox" [checked]="includeTask" (change)="toggleIncludeTask($any($event.target).checked)" />
+            <span class="slider"></span>
+          </label>
+        </div>
+        <p class="subtitle">Enable a practical assignment with the embedded code editor.</p>
+
+        <div class="task-summary" *ngIf="!includeTask">
+          <p>The student will only read the theory. You can enable the coding task at any time.</p>
+        </div>
+
+        <div class="coding-language-select" *ngIf="includeTask">
+          <h4>Select programming languages for this exercise:</h4>
+          <div class="language-grid">
+            <label *ngFor="let option of codingLanguageOptions" class="language-card">
+              <input type="checkbox" [checked]="isCodingLanguageSelected(option.id)" (change)="toggleCodingLanguage(option.id)" />
+              <div class="language-info">
+                <span class="language-label">{{ option.label }}</span>
+                <span class="language-description">{{ option.description }}</span>
+              </div>
+            </label>
+          </div>
+
+          <div class="language-note" *ngIf="!subLevel.codingLangIds.length">
+            <p>Select at least one language to activate the coding workspace.</p>
+          </div>
+
+          <div class="workspace-preview">
+            <h5>Workspace Overview</h5>
+            <p>{{ getSelectedCodingLanguageLabels() }}</p>
+            <p class="hint">You will configure strokes, templates, and validation inside the code workspace on the next step.</p>
+          </div>
+        </div>
+      </div>
+    </ng-container>
+  </div>
+</div>
+
+
+
+
+

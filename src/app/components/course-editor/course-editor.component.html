@@ -1,0 +1,22 @@
+<div class="course-editor">
+  <ng-container [ngSwitch]="stage">
+    <course-basic-info 
+      *ngSwitchCase="'basic-info'"
+      [initialData]="courseData"
+      (next)="onBasicInfoComplete($event)"
+      (cancel)="onBasicInfoCancel()">
+    </course-basic-info>
+
+    <course-structure-editor
+      *ngSwitchCase="'structure'"
+      [sections]="courseData.structure"
+      [languages]="courseData.courseLangs"
+      (sectionsChange)="onStructureChange($event)"
+      (save)="onStructureSave()"
+      (cancel)="onStructureCancel()"
+      (back)="goBackFromStructure()"
+    >
+    </course-structure-editor>
+  </ng-container>
+</div>
+

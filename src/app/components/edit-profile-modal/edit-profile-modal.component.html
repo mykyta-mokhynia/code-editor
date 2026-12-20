@@ -1,0 +1,90 @@
+<div class="profile-fullscreen-wrapper">
+    <!-- Close Button -->
+    <button class="close-btn" (click)="onCancel()" [disabled]="isLoading">
+        <span class="material-icons">close</span>
+    </button>
+
+    <div class="content-container">
+        <div class="profile-card">
+            <div class="header">
+                <h1>Profile Settings</h1>
+            </div>
+
+            <div class="scroll-area">
+                <!-- Avatar Section -->
+                <section>
+                    <label>Avatar</label>
+                    <div class="avatar-preview-card">
+                        <app-initials-avatar
+                            [displayName]="avatarDisplayName"
+                            [seed]="data.user.id"
+                            [size]="88">
+                        </app-initials-avatar>
+                        <div class="avatar-preview-copy">
+                            <strong>{{ avatarDisplayName }}</strong>
+                            <span>Avatar is generated automatically from your display name.</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Nickname Section -->
+                <section [formGroup]="profileForm">
+                    <label for="nickname">Display Name</label>
+                    <div class="field-group">
+                        <input id="nickname" type="text" formControlName="nickname" placeholder="Enter your nickname"
+                            [class.invalid]="profileForm.get('nickname')?.invalid && profileForm.get('nickname')?.touched">
+                        <div class="error-text"
+                            *ngIf="profileForm.get('nickname')?.hasError('required') && profileForm.get('nickname')?.touched">
+                            Required
+                        </div>
+                        <div class="error-text" *ngIf="profileForm.get('nickname')?.hasError('minlength')">
+                            Too short
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Language Section -->
+                <section>
+                    <label>Language</label>
+                    <div class="lang-list">
+                        <div *ngFor="let lang of languages" class="lang-item"
+                            [class.active]="selectedLanguageId === lang.id" (click)="selectLanguage(lang.id)">
+                            <span class="flag">{{ lang.icon }}</span>
+                            <span class="name">{{ lang.name }}</span>
+                            <span class="check material-icons"
+                                *ngIf="selectedLanguageId === lang.id">check_circle</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Danger Zone / Account Info -->
+                <section class="account-details">
+                    <div class="account-card">
+                        <span class="key">Email</span>
+                        <span class="val">{{ data.user.email }}</span>
+                    </div>
+
+                    <div class="account-card reset-card">
+                        <div class="reset-copy">
+                            <span class="key">Password reset</span>
+                            <p>Send a secure reset link to your current email address.</p>
+                        </div>
+
+                        <button
+                            type="button"
+                            class="reset-btn"
+                            [disabled]="isSendingResetEmail"
+                            (click)="sendResetEmail()">
+                            {{ isSendingResetEmail ? 'Sending...' : 'Send Reset Link' }}
+                        </button>
+
+                        <div *ngIf="resetEmailStatus" class="status-msg success-msg">{{ resetEmailStatus }}</div>
+                        <div *ngIf="resetEmailError" class="status-msg error-msg">{{ resetEmailError }}</div>
+                    </div>
+                </section>
+
+                <div class="error-msg" *ngIf="error">{{ error }}</div>
+            </div>
+        </div>
+    </div>
+</div>

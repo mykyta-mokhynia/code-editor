@@ -1,0 +1,444 @@
+.import-dialog-container {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  max-width: 600px;
+  max-height: 90dvh;
+  background: var(--bg-card);
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  overflow: hidden;
+  box-sizing: border-box;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+  transition: background-color 0.3s ease, border-color 0.3s ease;
+
+  // Светлая тема
+  :host-context([data-theme='light']) & {
+    background: #ffffff;
+    border-color: #e0e0e0;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+  }
+}
+
+.dialog-header {
+  padding: 24px 28px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-soft);
+  transition: background-color 0.3s ease, border-color 0.3s ease;
+  
+  .dialog-title {
+    margin: 0 0 6px 0;
+    color: var(--text-main);
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+    transition: color 0.3s ease;
+  }
+  
+  .dialog-subtitle {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    line-height: 1.4;
+    transition: color 0.3s ease;
+  }
+
+  // Светлая тема
+  :host-context([data-theme='light']) & {
+    background: #ffffff;
+    border-bottom-color: #e0e0e0;
+  }
+}
+
+.content-container {
+  padding: 28px;
+  background: var(--bg-card);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  transition: background-color 0.3s ease;
+
+  // Светлая тема
+  :host-context([data-theme='light']) & {
+    background: #ffffff;
+  }
+}
+
+.options-container {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.option-button {
+  width: 100% !important;
+  height: auto;
+  padding: 0 !important;
+  text-align: left;
+  border-radius: 10px;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  overflow: hidden;
+  border: 1px solid var(--border-soft);
+  background: var(--bg-card);
+  position: relative;
+  
+  ::ng-deep .mdc-button {
+    width: 100% !important;
+    justify-content: flex-start !important;
+    padding: 0 !important;
+  }
+  
+  ::ng-deep .mat-mdc-button-persistent-ripple {
+    border-radius: 10px;
+  }
+  
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: var(--bg-hover);
+    opacity: 0;
+    transition: opacity 0.25s ease;
+  }
+  
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    border-color: var(--brand-accent);
+    
+    &::before {
+      opacity: 1;
+    }
+    
+    .option-arrow {
+      transform: translateX(4px);
+      opacity: 1;
+    }
+  }
+  
+  &:active {
+    transform: translateY(0);
+  }
+  
+  &.ai-option {
+    background: var(--bg-hover);
+    border-color: var(--brand-accent);
+    
+    &:hover {
+      background: var(--brand-accent);
+      border-color: var(--brand-accent);
+      box-shadow: 0 8px 24px rgba(124, 77, 255, 0.3);
+    }
+    
+    .option-icon-wrapper {
+      background: var(--brand-accent);
+    }
+  }
+  
+  &.manual-option {
+    background: var(--bg-card);
+    border-color: var(--border-soft);
+    
+    &:hover {
+      background: var(--bg-hover);
+      border-color: var(--border-soft);
+    }
+    
+    .option-icon-wrapper {
+      background: var(--bg-hover);
+    }
+  }
+
+  // Светлая тема
+  :host-context([data-theme='light']) & {
+    background: #f5f5f5;
+    border-color: #e0e0e0;
+
+    &.ai-option {
+      background: #f0f0f0;
+      border-color: var(--brand-accent);
+
+      &:hover {
+        background: var(--brand-accent);
+      }
+    }
+
+    &.manual-option {
+      background: #f5f5f5;
+      border-color: #e0e0e0;
+
+      &:hover {
+        background: #e8e8e8;
+      }
+    }
+  }
+}
+
+.option-content {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 20px 24px;
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.option-icon-wrapper {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: all 0.25s ease;
+  backdrop-filter: blur(10px);
+  
+  .option-button:hover & {
+    transform: scale(1.05);
+  }
+}
+
+.option-icon {
+  width: 28px;
+  height: 28px;
+  display: block;
+  fill: currentColor;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.22));
+}
+
+.option-icon--ai {
+  color: #ffffff;
+}
+
+.option-icon--manual {
+  color: var(--text-main);
+}
+
+.option-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+  min-width: 0;
+}
+
+.option-title {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--text-main);
+  letter-spacing: -0.2px;
+  transition: color 0.3s ease;
+}
+
+.option-description {
+  font-size: 0.875rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+  transition: color 0.3s ease;
+}
+
+.option-arrow {
+  font-size: 1.5rem;
+  color: var(--text-muted);
+  transition: all 0.25s ease;
+  opacity: 0.6;
+  flex-shrink: 0;
+  margin-left: auto;
+  margin-right: 0;
+}
+
+.dialog-footer {
+  padding: 16px 28px;
+  background: var(--bg-surface);
+  border-top: 1px solid var(--border-soft);
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  transition: background-color 0.3s ease, border-color 0.3s ease;
+
+  // Светлая тема
+  :host-context([data-theme='light']) & {
+    background: #ffffff;
+    border-top-color: #e0e0e0;
+  }
+}
+
+.cancel-btn {
+  min-width: 100px;
+  padding: 8px 20px;
+  color: var(--text-muted) !important;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0.3px;
+  transition: all 0.2s ease;
+  border-radius: 6px;
+  
+  &:hover {
+    background: var(--bg-hover) !important;
+    color: var(--text-main) !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .import-dialog-container {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    max-height: calc(100dvh - 24px);
+    border-radius: 12px;
+  }
+
+  .dialog-header {
+    padding: 16px 16px 14px;
+
+    .dialog-title {
+      font-size: 1.2rem;
+      margin-bottom: 4px;
+    }
+
+    .dialog-subtitle {
+      font-size: 0.82rem;
+      line-height: 1.35;
+    }
+  }
+
+  .content-container {
+    padding: 14px 12px;
+    gap: 12px;
+    overflow-y: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+
+    &::-webkit-scrollbar {
+      width: 0;
+      height: 0;
+      display: none;
+    }
+  }
+
+  .options-container {
+    gap: 10px;
+  }
+
+  .option-content {
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .option-icon-wrapper {
+    width: 42px;
+    height: 42px;
+    border-radius: 10px;
+  }
+
+  .option-icon {
+    width: 22px;
+    height: 22px;
+  }
+
+  .option-title {
+    font-size: 0.94rem;
+  }
+
+  .option-description {
+    font-size: 0.78rem;
+    line-height: 1.35;
+  }
+
+  .option-arrow {
+    font-size: 1.15rem;
+  }
+
+  .dialog-footer {
+    padding: 10px 12px max(10px, env(safe-area-inset-bottom));
+  }
+
+  .cancel-btn {
+    width: 100%;
+    min-width: 0;
+    padding: 10px 14px;
+  }
+}
+
+::ng-deep .import-dialog-panel .mat-mdc-dialog-container {
+  padding: 0 !important;
+}
+
+::ng-deep .import-dialog-panel .mat-mdc-dialog-surface {
+  border-radius: 12px !important;
+  overflow: hidden !important;
+}
+
+@media (max-width: 768px) and (hover: none) and (pointer: coarse) {
+  .option-button {
+    &:hover {
+      transform: none;
+      box-shadow: none;
+      border-color: var(--border-soft);
+    }
+
+    &:hover::before {
+      opacity: 0;
+    }
+
+    &:hover .option-arrow {
+      transform: none;
+      opacity: 0.6;
+    }
+
+    &.ai-option:hover {
+      background: var(--bg-hover);
+      border-color: var(--brand-accent);
+    }
+
+    &.manual-option:hover {
+      background: var(--bg-card);
+      border-color: var(--border-soft);
+    }
+  }
+}
+
+// Override Material button styles
+::ng-deep {
+  .option-button {
+    .mat-mdc-raised-button {
+      width: 100% !important;
+      min-width: 0 !important;
+      padding: 0 !important;
+      box-shadow: none !important;
+      
+      &:not(:disabled):hover {
+        box-shadow: none !important;
+      }
+    }
+    
+    .mdc-button {
+      width: 100% !important;
+      min-width: 0 !important;
+      padding: 0 !important;
+      justify-content: flex-start !important;
+    }
+    
+    .mdc-button__label {
+      width: 100%;
+      display: flex;
+      align-items: center;
+    }
+    
+    .mat-mdc-button-persistent-ripple {
+      border-radius: 10px;
+    }
+  }
+  
+  .mat-mdc-button {
+    box-shadow: none !important;
+  }
+}

@@ -1,0 +1,131 @@
+:host {
+  display: block;
+  height: 100%;
+  width: 100%;
+}
+
+$nav-height: 64px;
+
+.nav {
+  width: 100%;
+  height: $nav-height;
+  box-shadow: 0 0 5px 0 rgba(0, 0, 0, 0.3);
+  z-index: 1001;
+}
+
+.home-page {
+  // Используем 100% вместо 100vh, чтобы наследовать высоту от родителя (app-content)
+  // Это позволяет учитывать safe-area через padding-bottom родителя
+  height: 100%;
+  min-height: 0; // ВАЖНО: предотвращает растягивание родительского flex-контейнера
+  max-height: 100%;
+  min-width: 100vw;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+.content {
+  height: 100%;
+  min-height: 0; // ВАЖНО: позволяет flex-grow: 1 работать корректно с переполнением
+  background-color: var(--bg-primary);
+  flex-grow: 1;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: background-color 0.3s ease;
+  margin-bottom: 0; // Убираем отступ снизу
+  padding-bottom: 0; // Убираем padding снизу
+
+  // Убираем отступ снизу у последнего дочернего элемента
+  >*:last-child {
+    margin-bottom: 0;
+    padding-bottom: 0;
+  }
+}
+
+.loading-popup-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100dvh;
+  background: var(--bg-main);
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.3s ease;
+}
+
+.spinner {
+  border: 6px solid #f3f3f3;
+  border-top: 6px solid #3498db;
+  border-radius: 50%;
+  width: 48px;
+  height: 48px;
+  animation: spin 1s linear infinite;
+  margin-bottom: 24px;
+}
+
+@keyframes spin {
+  0% {
+    transform: rotate(0deg);
+  }
+
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.loading-title {
+  color: var(--text-primary);
+  font-size: 2.2rem;
+  font-weight: 700;
+  text-align: center;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.2);
+  letter-spacing: 0.04em;
+  margin: 0;
+  padding: 0 24px;
+  transition: color 0.3s ease;
+
+  [data-theme="dark"] & {
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.7), 0 1px 0 rgba(255, 255, 255, 0.1);
+  }
+}
+
+.loading-section {
+  color: var(--text-secondary);
+  font-size: 1.3rem;
+  font-weight: 500;
+  text-align: center;
+  margin: 12px 0 0 0;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.2);
+  transition: color 0.3s ease;
+
+  [data-theme="dark"] & {
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.5);
+  }
+}
+
+.loading-level {
+  color: var(--text-tertiary);
+  font-size: 1.1rem;
+  text-align: center;
+  margin: 8px 0 0 0;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.2);
+  transition: color 0.3s ease;
+
+  [data-theme="dark"] & {
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.4);
+  }
+}
+
+.loading-popup-vertical {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}

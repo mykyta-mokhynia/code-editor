@@ -1,0 +1,70 @@
+<div class="validation-dialog">
+  <div class="dialog-header">
+    <h2 class="dialog-title">⚠️ Validation Issues Found</h2>
+    <p class="dialog-subtitle">Some levels will be automatically marked as inactive (isActive: false)</p>
+  </div>
+
+  <div class="dialog-content">
+    <div class="problems-container">
+      <!-- Section Problems -->
+      <div *ngIf="getSectionProblems().length > 0" class="problems-section">
+        <h3 class="section-title">SECTION:</h3>
+        <div class="problem-list">
+          <div *ngFor="let problem of getSectionProblems()" class="problem-item">
+            <div class="problem-header">
+              <span class="problem-name">{{ problem.sectionTitle }}</span>
+            </div>
+            <ul class="issues-list">
+              <li *ngFor="let issue of problem.issues" class="issue-item">
+                <span class="issue-icon">•</span>
+                <span class="issue-text">{{ formatIssue(issue) }}</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Level Problems -->
+      <div *ngIf="getLevelProblems().length > 0" class="problems-section">
+        <h3 class="section-title">LEVEL:</h3>
+        <div class="problem-list">
+          <div *ngFor="let problem of getLevelProblems()" class="problem-item">
+            <div class="problem-header">
+              <span class="problem-path">{{ problem.sectionTitle }} > {{ problem.levelTitle }}</span>
+            </div>
+            <ul class="issues-list">
+              <li *ngFor="let issue of problem.issues" class="issue-item">
+                <span class="issue-icon">•</span>
+                <span class="issue-text">{{ formatIssue(issue) }}</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sub-Level Problems -->
+      <div *ngIf="getSubLevelProblems().length > 0" class="problems-section">
+        <h3 class="section-title">SUB-LEVEL:</h3>
+        <div class="problem-list">
+          <div *ngFor="let problem of getSubLevelProblems()" class="problem-item">
+            <div class="problem-header">
+              <span class="problem-path">{{ problem.sectionTitle }} > {{ problem.levelTitle }} > {{ problem.subLevelTitle }}</span>
+            </div>
+            <ul class="issues-list">
+              <li *ngFor="let issue of problem.issues" class="issue-item">
+                <span class="issue-icon">•</span>
+                <span class="issue-text">{{ formatIssue(issue) }}</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="dialog-actions">
+    <button mat-button class="btn-cancel" (click)="onCancel()">Cancel</button>
+    <button mat-raised-button class="btn-confirm" (click)="onConfirm()">Continue Saving</button>
+  </div>
+</div>
+

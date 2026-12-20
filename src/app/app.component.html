@@ -1,0 +1,64 @@
+<ion-app>
+  <!-- Loading Component пока идет проверка пользователя -->
+  <!-- Для загрузки курсов показываем loading поверх контента, чтобы компонент мог создаться -->
+  <div *ngIf="isCheckingAuth" class="auth-checking-overlay">
+    <div class="loader JS_on">
+      <span class="binary"></span>
+      <span class="binary"></span>
+      <span class="getting-there">{{ loadingText }}</span>
+    </div>
+  </div>
+
+  <!-- Loading Component для загрузки курсов показываем поверх контента -->
+  <div *ngIf="showCoursesLoadingOverlay" class="auth-checking-overlay">
+    <div class="loader JS_on">
+      <span class="binary"></span>
+      <span class="binary"></span>
+      <span class="getting-there">{{ loadingText }}</span>
+    </div>
+  </div>
+
+  <!-- Main Content показывается после завершения проверки пользователя -->
+  <!-- Контент должен быть виден даже при isLoadingCourses, чтобы компонент мог создать и загрузить курсы -->
+  <div *ngIf="!isCheckingAuth" class="app-content">
+    <nav-module class="nav" *ngIf="showNav" [currentState]="currentState" [isTestDetail]="isTestDetail"
+      (changeStateBack)="onNavBackClick($event)">
+    </nav-module>
+
+    <div
+      class="content"
+      [class.has-bottom-nav]="showBottomNav"
+      [class.no-content-bottom-padding]="showBottomNav && activeBottomTab === 'leaderboard'">
+      <router-outlet></router-outlet>
+    </div>
+
+    <nav *ngIf="showBottomNav" class="mobile-bottom-nav" aria-label="Mobile navigation">
+      <button
+        type="button"
+        class="mobile-bottom-nav__item"
+        [class.active]="activeBottomTab === 'courses'"
+        (click)="navigateBottomTab('courses')">
+        <span class="material-icons">menu_book</span>
+        <span>Courses</span>
+      </button>
+
+      <button
+        type="button"
+        class="mobile-bottom-nav__item"
+        [class.active]="activeBottomTab === 'leaderboard'"
+        (click)="navigateBottomTab('leaderboard')">
+        <span class="material-icons">leaderboard</span>
+        <span>Leaderboard</span>
+      </button>
+
+      <button
+        type="button"
+        class="mobile-bottom-nav__item"
+        [class.active]="activeBottomTab === 'dashboard'"
+        (click)="navigateBottomTab('dashboard')">
+        <span class="material-icons">dashboard_customize</span>
+        <span>Dashboard</span>
+      </button>
+    </nav>
+  </div>
+</ion-app>

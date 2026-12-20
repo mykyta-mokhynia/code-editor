@@ -1,0 +1,23 @@
+<div class="sub-level">
+  <div class="nav">
+    
+  </div>
+  <swiper-container>
+    <ng-container *ngFor="let sub of subLevels">
+      <swiper-slide>
+        <div class="sublevel-wrapper">
+          <content [content]="sub.subLevelLang?.description || ''"></content>
+
+          <div class="task-summary" *ngIf="sub.subLevelTasks?.length">
+            <h4>Configured Coding Tasks</h4>
+            <p>{{ sub.subLevelTasks.length }} language(s) available for this sublevel.</p>
+          </div>
+
+          <div class="task-summary" *ngIf="!sub.subLevelTasks?.length">
+            <p>No coding tasks configured yet.</p>
+          </div>
+        </div>
+      </swiper-slide>
+    </ng-container>
+  </swiper-container>
+</div>

@@ -1,0 +1,349 @@
+.app-container {
+    height: 100dvh;
+    background-color: #121212;
+    color: #e6e6e6;
+    overflow: hidden;
+    position: fixed;
+    width: 100%;
+  }
+  
+  .sidebar {
+    width: 300px;
+    background-color: #1e1e1e;
+    border-right: 1px solid #333;
+    height: 100dvh;
+    overflow-y: auto;
+    overflow-x: hidden;
+    border-radius: 0;
+  }
+  
+  .search-section {
+    padding: 16px;
+    border-bottom: 1px solid #333;
+  }
+  
+  .search-field {
+    width: 100%;
+    
+    ::ng-deep .mat-mdc-form-field {
+      .mat-mdc-text-field-wrapper {
+        background-color: #2d2d2d;
+      }
+      
+      .mat-mdc-form-field-label {
+        color: #aaa;
+      }
+      
+      .mat-mdc-input-element {
+        color: #e6e6e6;
+      }
+  
+      // Override Angular Material's default suffix padding
+      
+  
+      // Target the suffix wrapper
+      .search-icon-wrapper {
+        svg {
+          width: 20px;
+          height: 20px;
+          display: block;
+        }
+      }
+    }
+  }
+  
+  .tree-container {
+    padding: 8px;
+  }
+  
+  .group-list,
+  .tab-list,
+  .note-list {
+    min-height: 20px;
+  }
+  
+  .tree-item {
+    padding: 8px 12px;
+    cursor: pointer;
+    border-radius: 4px;
+    margin: 2px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    
+    &:hover {
+      background-color: #333;
+      
+      .group-actions,
+      .tab-actions,
+      .note-actions {
+        opacity: 1;
+      }
+    }
+    
+    &.group-name {
+      font-weight: 600;
+      font-size: 16px;
+    }
+    
+    &.tab-name {
+      font-weight: 500;
+      font-size: 14px;
+    }
+  
+    &.search-match {
+      background-color: rgba(25, 118, 210, 0.2);
+      border-left: 3px solid #1976d2;
+      
+      &:hover {
+        background-color: rgba(25, 118, 210, 0.3);
+      }
+    }
+  }
+  
+  .group-title,
+  .tab-title {
+    flex: 1;
+  }
+  
+  .group-actions,
+  .tab-actions {
+    display: flex;
+    gap: 4px;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    align-items: center;
+    
+    button {
+      width: 32px;
+      height: 32px;
+      min-width: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      
+      // Normalize inline SVG size in action buttons
+      svg {
+        width: 16px;
+        height: 16px;
+        display: block;
+      }
+    }
+  }
+  
+  .children {
+    margin-left: 20px;
+  }
+  
+  .note-row {
+    padding: 6px 12px;
+    border-radius: 4px;
+    margin: 1px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    
+    &:hover {
+      background-color: #333;
+      
+      .note-actions {
+        opacity: 1;
+      }
+    }
+    
+    &.selected {
+      background-color: #1976d2;
+      color: white;
+    }
+  
+    &.search-match:not(.selected) {
+      background-color: rgba(25, 118, 210, 0.2);
+      border-left: 3px solid #1976d2;
+      
+      &:hover {
+        background-color: rgba(25, 118, 210, 0.3);
+      }
+    }
+  }
+  
+  .note-title {
+    flex: 1;
+    font-size: 14px;
+  }
+  
+  .note-actions {
+    display: flex;
+    gap: 4px;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    align-items: center;
+    
+    button {
+      width: 32px;
+      height: 32px;
+      min-width: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      
+      // Normalize inline SVG size in action buttons
+      svg {
+        width: 16px;
+        height: 16px;
+        display: block;
+      }
+    }
+  }
+  
+  .add-item {
+    padding: 8px 12px;
+    color: #aaa;
+    font-style: italic;
+    cursor: pointer;
+    border-radius: 4px;
+    margin: 2px 0;
+    
+    &:hover {
+      background-color: #333;
+      color: #fff;
+    }
+  }
+  
+  .main-content {
+    background-color: #121212;
+    height: 100dvh;
+    overflow: hidden;
+    margin-left: 300px;
+    position: relative;
+    z-index: 1;
+  }
+  
+  .toolbar {
+    background-color: #1e1e1e;
+    border-bottom: 1px solid #333;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 24px;
+    gap: 16px;
+    
+    .note-title {
+      color: #e6e6e6;
+      font-size: 18px;
+      font-weight: 500;
+      flex: 1;
+    }
+  
+    .toolbar-actions {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+  
+      button {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-weight: 500;
+  
+        // Align inline SVGs with text in Save/Cancel buttons
+        svg {
+          width: 18px;
+          height: 18px;
+          display: inline-block;
+          vertical-align: middle;
+          position: relative;
+          top: -2px; // lower by 2px from previous -4px
+        }
+      }
+    }
+  }
+  
+  .editor-area {
+    height: calc(100dvh - 64px);
+    overflow: hidden;
+    width: calc(100vw - 300px);
+    background-color: #121212;
+    position: relative;
+    z-index: 2;
+  }
+  
+  
+  
+  // Кастомный drag preview - только текст без вложенности
+  .drag-preview {
+    box-sizing: border-box;
+    border-radius: 4px;
+    box-shadow: 0 5px 5px -3px rgba(0, 0, 0, 0.2),
+                0 8px 10px 1px rgba(0, 0, 0, 0.14),
+                0 3px 14px 2px rgba(0, 0, 0, 0.12);
+    background-color: #2d2d2d;
+    color: #e6e6e6;
+    padding: 8px 12px;
+    font-size: 14px;
+    font-weight: 500;
+    border: 1px solid #444;
+    min-width: 100px;
+    max-width: 200px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  
+  .cdk-drag-preview {
+    box-sizing: border-box;
+    border-radius: 4px;
+    box-shadow: 0 5px 5px -3px rgba(0, 0, 0, 0.2),
+                0 8px 10px 1px rgba(0, 0, 0, 0.14),
+                0 3px 14px 2px rgba(0, 0, 0, 0.12);
+    background-color: #2d2d2d;
+    color: #e6e6e6;
+  }
+  
+  .cdk-drag-placeholder {
+    opacity: 0;
+    height: auto;
+    min-height: 40px;
+    padding: 8px 12px;
+    margin: 2px 0;
+    border: none;
+    background: transparent;
+    
+    // Скрываем весь контент внутри placeholder
+    * {
+      display: none !important;
+    }
+    
+    // Скрываем текст
+    &::before,
+    &::after {
+      display: none !important;
+    }
+  }
+  
+  .cdk-drag-animating {
+    transition: none;
+  }
+  
+  .cdk-drop-list-dragging .cdk-drag:not(.cdk-drag-placeholder) {
+    transition: none;
+  }
+  
+  // Предотвращение скролла при drag операциях
+  .cdk-drag-preview {
+    pointer-events: none;
+  }
+  
+  .cdk-drop-list-dragging {
+    overflow: hidden;
+  }
+  
+  // Отключаем скролл для всего контейнера при drag
+  body.cdk-drag-dragging {
+    overflow: hidden;
+  }
+  
+  // Скрываем кнопки действий в заметках при drag заметки
+  .cdk-drag-dragging .note-actions {
+    opacity: 0;
+    pointer-events: none;
+  }

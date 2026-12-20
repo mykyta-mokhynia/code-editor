@@ -1,0 +1,27 @@
+
+<div class="container">
+  <div class="dialog-header">
+    <p class="mat-toolbar-header-text">{{title}}</p>
+  </div>
+
+  <div class="content-container">
+    <p class="bl-mat-label dialog-message">{{message}}</p>
+    <div class="dialog-buttons-container">
+      <button
+        *ngIf="showCancel"
+        mat-raised-button
+        color="primary"
+        class="rectangle-btn"
+        (click)="onCancel()">
+        {{ cancelText }}
+      </button>
+      <button
+        mat-raised-button
+        [color]="confirmColor"
+        class="rectangle-btn"
+        (click)="onConfirm()">
+        {{ confirmText }}
+      </button>
+    </div>
+  </div>
+</div>
