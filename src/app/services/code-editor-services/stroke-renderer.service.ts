@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
-import { Stroke, StrokeType } from '../../types/code-editor/stroke.types';
+import { calculateInsertionDepth, sameStroke } from './stroke-operations';
+import { Stroke } from '../../types/code-editor/stroke.types';
 import { CollapseManagerService } from './collapsed-manager.service';
 
 /**
@@ -50,6 +51,12 @@ export class StrokeRendererService {
     return [...this.strokes];
   }
 
+  private spliceRows(start: number, count: number, ...insert: Stroke[]): void {
+    const next = this.strokes.slice();
+    next.splice(start, count, ...insert);
+    this.updateStrokes(next);
+  }
+
   /**
    * Удаляет stroke по ID (точечное обновление)
    */
@@ -57,14 +64,7 @@ export class StrokeRendererService {
     const index = this.strokes.findIndex(s => s.id === strokeId);
     if (index === -1) return;
     
-    // Удаляем элемент из массива (мутация для производительности)
-    this.strokes.splice(index, 1);
-    
-    // Обновляем collapseManager
-    this.collapseManager.updateStrokes(this.strokes);
-    
-    // Эмитим ссылку на тот же массив (Angular отследит изменения через Observable)
-    this.strokesSubject.next(this.strokes);
+    this.spliceRows(index, 1);
   }
 
   /**
@@ -80,19 +80,12 @@ export class StrokeRendererService {
     const openStroke = this.strokes[startIdx];
     const endIdx = this.strokes.findIndex(s => s.id === openStroke.closeId);
     
-    if (endIdx === -1) {
+    if (endIdx <= startIdx) {
       console.error('Close stroke not found for:', openId);
       return;
     }
 
-    // Удаляем блок из массива
-    this.strokes.splice(startIdx, endIdx - startIdx + 1);
-    
-    // Обновляем collapseManager
-    this.collapseManager.updateStrokes(this.strokes);
-    
-    // Эмитим ссылку на тот же массив
-    this.strokesSubject.next(this.strokes);
+    this.spliceRows(startIdx, endIdx - startIdx + 1);
   }
 
   /**
@@ -112,13 +105,7 @@ export class StrokeRendererService {
       return;
     }
     
-    this.strokes.splice(afterIndex + 1, 0, newStroke);
-    
-    // Обновляем collapseManager
-    this.collapseManager.updateStrokes(this.strokes);
-    
-    // Эмитим новый массив
-    this.strokesSubject.next(this.strokes);
+    this.spliceRows(afterIndex + 1, 0, newStroke);
   }
 
   /**
@@ -168,7 +155,7 @@ export class StrokeRendererService {
 
     const updatesMap = new Map<number, Partial<Stroke>>();
     updates.forEach(update => {
-      updatesMap.set(update.id, update);
+      updatesMap.set(update.id, { ...updatesMap.get(update.id), ...update });
     });
 
     let changed = false;
@@ -178,14 +165,8 @@ export class StrokeRendererService {
         return stroke;
       }
       const merged: Stroke = { ...stroke, ...patch };
-      if (
-        merged.text !== stroke.text ||
-        merged.depth !== stroke.depth ||
-        merged.flags !== stroke.flags ||
-        merged.closeId !== stroke.closeId
-      ) {
-        changed = true;
-      }
+      if (sameStroke(merged, stroke)) return stroke;
+      changed = true;
       return merged;
     });
 
@@ -224,10 +205,7 @@ export class StrokeRendererService {
       }
     }
 
-    const previousStroke = insertIndex > 0 ? remaining[insertIndex - 1] : undefined;
-    const nextStroke = insertIndex < remaining.length ? remaining[insertIndex] : undefined;
-
-    const targetDepth = this.resolveTargetDepth(previousStroke, nextStroke);
+    const targetDepth = calculateInsertionDepth(remaining, insertIndex);
     const currentDepth = moving[0]?.depth ?? 0;
     const depthDelta = targetDepth - currentDepth;
 
@@ -241,30 +219,4 @@ export class StrokeRendererService {
     remaining.splice(insertIndex, 0, ...adjustedMoving);
     this.updateStrokes(remaining);
   }
-
-  private resolveTargetDepth(previousStroke?: Stroke, nextStroke?: Stroke): number {
-    if (previousStroke?.type === StrokeType.OPEN) {
-      const parentDepth = previousStroke.depth ?? 0;
-      if (!nextStroke) {
-        return parentDepth + 1;
-      }
-      if (nextStroke.depth > parentDepth) {
-        return parentDepth + 1;
-      }
-      if (nextStroke.type === StrokeType.CLOSE && nextStroke.depth === parentDepth) {
-        return parentDepth + 1;
-      }
-    }
-
-    if (previousStroke) {
-      return previousStroke.depth ?? 0;
-    }
-
-    if (nextStroke) {
-      return nextStroke.depth ?? 0;
-    }
-
-    return 0;
-  }
 }
-

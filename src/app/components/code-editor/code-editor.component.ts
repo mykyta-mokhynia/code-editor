@@ -1,3 +1,9 @@
+import { getSelectionOffsets, hasSelectionInside, setCaretPosition, getCaretOffset } from './caret';
+import {
+  areStrokesEqual, areStrokeWithLineArraysEqual, calculateInsertionDepth,
+  detectAutoCompleteBoundary, nextStrokeIds, normalizeEditorSegment
+} from '../../services/code-editor-services/stroke-operations';
+import { TextEditBuffer } from './text-edit-buffer';
 import { Component, Input, Output, EventEmitter, OnDestroy, OnInit, ViewChild, ElementRef, ChangeDetectorRef, OnChanges, SimpleChanges, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -57,12 +63,13 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
   private textModeOriginals = new Map<number, string>();
   private focusedStrokeId: number | null = null; // Флаг для отслеживания редактируемого stroke
   private textModeInitialized = new Set<number>(); // Отслеживание инициализированных элементов
-  private textModePendingUpdates = new Map<number, string>();
+  private readonly edits = new TextEditBuffer(updates => {
+    this.strokeRenderer.bulkUpdateStrokes(updates);
+    this.invalidateTextModeHighlightCache();
+  });
   private textModeHighlightKey: string | null = null;
   private textModeHighlightLines: string[] = [];
-  private suppressStrokesEmit = 0;
-  private textModeFlushScheduled = false;
-  private isFlushingTextMode = false;
+  private applyingExternalChange = false;
   private pendingCaretRestore: { strokeId: number; offset: number } | null = null;
   private textModePreferredColumn: number | null = null;
 
@@ -122,14 +129,14 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
         this.handleTextModeExit();
         this.textModeOriginals.clear();
         this.textModeInitialized.clear();
-        this.textModePendingUpdates.clear();
+        this.edits.clear();
         this.invalidateTextModeHighlightCache();
       }
 
       if (current && !prev) {
         // При включении text-mode очищаем кеши для переинициализации
         this.textModeInitialized.clear();
-        this.textModePendingUpdates.clear();
+        this.edits.clear();
         this.invalidateTextModeHighlightCache();
       }
     }
@@ -159,7 +166,7 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
           : [...newStrokes];
 
         this.strokeRenderer.updateStrokes(strokesToUse);
-        this.textModePendingUpdates.clear();
+        this.edits.clear();
         this.invalidateTextModeHighlightCache();
 
         if ((!this.initialStrokesCounted || changes['codeAvailableData']) && this.codeAvailableData && this.codeAvailableData.length > 0 && strokesToUse.length > 0) {
@@ -206,16 +213,11 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
     this.subStrokes = this.strokeRenderer.strokes$
       .pipe(
         map(strokes => strokes.map(stroke => ({ ...stroke }))),
-        distinctUntilChanged((prev, curr) => this.areStrokesEqual(prev, curr))
+        distinctUntilChanged((prev, curr) => areStrokesEqual(prev, curr))
       )
       .subscribe(strokes => {
-        const prevStrokes = this.strokes;
-        const changed = JSON.stringify(prevStrokes) !== JSON.stringify(strokes);
-
         this.strokes = strokes;
-        if (this.suppressStrokesEmit > 0) {
-          this.suppressStrokesEmit -= 1;
-        } else {
+        if (!this.applyingExternalChange) {
           // Эмитим изменения strokes - это передается в sublevel-code-step
           this.strokesChange.emit(strokes);
         }
@@ -229,7 +231,7 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
     this.subVisible = this.collapseManager.visible$
       .pipe(
         map(strokes => strokes.map(stroke => ({ ...stroke }))),
-        distinctUntilChanged((prev, curr) => this.areStrokeWithLineArraysEqual(prev, curr))
+        distinctUntilChanged((prev, curr) => areStrokeWithLineArraysEqual(prev, curr))
       )
       .subscribe(visible => {
         // В обычном режиме (не text-mode) не обновляем список, если строка в фокусе, чтобы не терять caret
@@ -289,13 +291,13 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
               );
               if (element && document.activeElement === element) {
                 if (pendingOffset !== null) {
-                  this.setCaretPosition(element, pendingOffset);
+                  setCaretPosition(element, pendingOffset);
                   this.pendingCaretRestore = null;
-                } else if (!this.hasSelectionInside(element)) {
+                } else if (!hasSelectionInside(element)) {
                   const fallbackOffset = this.textMode
                     ? (element.textContent?.length ?? 0)
                     : (element.innerText?.length ?? 0);
-                  this.setCaretPosition(element, fallbackOffset);
+                  setCaretPosition(element, fallbackOffset);
                 }
               }
             });
@@ -319,13 +321,13 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
 
   private handleTextModeExit(): void {
     // При выходе из text mode делаем синхронный flush
-    this.flushTextModeSafe();
-    this.textModePendingUpdates.clear();
+    this.edits.flush();
+    this.edits.clear();
     const currentStrokes = this.strokeRenderer.getStrokes();
     const context = this.buildNormalizeContext();
     const result = this.textToEditMode.normalize(currentStrokes, context);
 
-    if (!this.areStrokesEqual(currentStrokes, result.strokes) && result.strokes.length) {
+    if (!areStrokesEqual(currentStrokes, result.strokes) && result.strokes.length) {
       this.strokeRenderer.updateStrokes(result.strokes);
     }
 
@@ -344,7 +346,7 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
     this.focusedStrokeId = null;
     this.textModeOriginals.clear();
     this.textModeInitialized.clear();
-    this.textModePendingUpdates.clear();
+    this.edits.clear();
     this.invalidateTextModeHighlightCache();
 
     // Сбрасываем флаги
@@ -590,7 +592,7 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
         ? currentStrokes.findIndex(s => s.id === beforeId)
         : currentStrokes.length;
 
-    const depth = this.calculateInsertionDepth(currentStrokes, insertIndex);
+    const depth = calculateInsertionDepth(currentStrokes, insertIndex);
     const newStroke = this.createSelfStroke(block, depth);
 
     const updated = [...currentStrokes];
@@ -743,7 +745,7 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
       }
 
       // Восстанавливаем курсор в конец после небольшой задержки
-      const hadSelection = this.hasSelectionInside(element);
+      const hadSelection = hasSelectionInside(element);
       requestAnimationFrame(() => {
         if (document.activeElement === element) {
           const pending =
@@ -751,13 +753,13 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
               ? this.pendingCaretRestore.offset
               : null;
           if (pending !== null) {
-            this.setCaretPosition(element, pending);
+            setCaretPosition(element, pending);
             this.pendingCaretRestore = null;
           } else if (!hadSelection) {
             const fallbackOffset = this.textMode
               ? (element.textContent?.length ?? 0)
               : (element.innerText?.length ?? 0);
-            this.setCaretPosition(element, fallbackOffset);
+            setCaretPosition(element, fallbackOffset);
           }
         }
       });
@@ -770,20 +772,19 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
 
   onTextModeInput(event: Event, stroke: StrokeWithLine): void {
     if (!this.textMode) return;
-    if (this.isFlushingTextMode) return; // Guard against re-entrancy
+    if (this.edits.flushing) return; // Guard against re-entrancy
 
     event.stopPropagation();
     this.textModePreferredColumn = null;
 
     const element = event.target as HTMLElement;
     const text = element.textContent ?? '';
-    const caretOffset = this.getCaretOffset(element);
+    const caretOffset = getCaretOffset(element, this.textMode);
     this.pendingCaretRestore = { strokeId: stroke.id, offset: caretOffset };
 
     stroke.text = text;
-    this.textModePendingUpdates.set(stroke.id, text);
+    this.edits.set(stroke.id, text);
 
-    this.scheduleTextModeFlush();
     this.invalidateTextModeHighlightCache();
     this.textModeInitialized.delete(stroke.id);
   }
@@ -798,14 +799,13 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
     element.textContent = newText;
     this.pendingCaretRestore = { strokeId: stroke.id, offset: caretOffset };
     stroke.text = newText;
-    this.textModePendingUpdates.set(stroke.id, newText);
-    this.scheduleTextModeFlush();
+    this.edits.set(stroke.id, newText);
     this.invalidateTextModeHighlightCache();
     // Инвалидируем overlay кеш при изменении текста
     this.highlightOverlayCache.delete(stroke.id);
     this.highlightOverlayText.delete(stroke.id);
     this.textModeInitialized.delete(stroke.id);
-    this.setCaretPosition(element, caretOffset);
+    setCaretPosition(element, caretOffset);
   }
 
   private tryHandleAutoComplete(
@@ -814,7 +814,7 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
     element: HTMLElement
   ): boolean {
     const content = element.textContent ?? '';
-    const { start, end } = this.getSelectionOffsets(element);
+    const { start, end } = getSelectionOffsets(element);
     const beforeText = content.slice(0, start);
     const afterText = content.slice(end);
     const selectionText = content.slice(start, end);
@@ -840,7 +840,7 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
 
   private tryHandleAutoCompleteEnter(stroke: StrokeWithLine, element: HTMLElement): boolean {
     const content = element.textContent ?? '';
-    const { start, end } = this.getSelectionOffsets(element);
+    const { start, end } = getSelectionOffsets(element);
     if (start !== end) {
       return false;
     }
@@ -849,7 +849,7 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
     const afterText = content.slice(end);
 
     // Проверяем границу в текущей строке
-    const boundaryResult = this.detectAutoCompleteBoundary(beforeText, afterText);
+    const boundaryResult = detectAutoCompleteBoundary(beforeText, afterText, this.strokeRenderer.currentStrokes, this.focusedStrokeId);
     if (!boundaryResult) {
       return false;
     }
@@ -936,110 +936,16 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
     return false;
   }
 
-  private detectAutoCompleteBoundary(beforeText: string, afterText: string): { inCurrentLine: boolean; tagName?: string } | null {
-    // Проверяем HTML теги
-    const htmlMatch = beforeText.match(/<([a-zA-Z][\w-]*)([^<>]*)>$/);
-    if (htmlMatch) {
-      const tagName = htmlMatch[1].toLowerCase();
-      const closing = `</${tagName}>`;
-
-      // Проверяем закрывающий тег в текущей строке
-      if (afterText.startsWith(closing)) {
-        return { inCurrentLine: true, tagName };
-      }
-
-      // МНОГОСТРОЧНАЯ ЛОГИКА: ищем закрывающий тег в следующих строках
-      const currentStrokes = this.strokeRenderer.currentStrokes;
-      const currentIndex = currentStrokes.findIndex(s => s.id === this.focusedStrokeId);
-
-      if (currentIndex >= 0) {
-        // Ищем закрывающий тег в следующих строках
-        for (let i = currentIndex + 1; i < currentStrokes.length; i++) {
-          const nextStroke = currentStrokes[i];
-          if (!nextStroke) break;
-
-          const nextText = this.toEditorView(nextStroke.text ?? '', nextStroke.type);
-
-          // Если нашли закрывающий тег
-          if (nextText.includes(closing)) {
-            return { inCurrentLine: false, tagName };
-          }
-
-          // Если встретили другой открывающий тег на том же уровне - прекращаем поиск
-          const nextDepth = nextStroke.depth ?? 0;
-          const currentDepth = currentStrokes[currentIndex]?.depth ?? 0;
-          if (nextDepth <= currentDepth && nextText.match(/<[a-zA-Z][\w-]*[^>]*>/)) {
-            break;
-          }
-        }
-      }
-    }
-
-    // Проверяем парные символы (скобки, фигурные скобки)
-    const trimmedBefore = beforeText.replace(/\s+$/g, '');
-    const lastChar = trimmedBefore.charAt(trimmedBefore.length - 1);
-    const pairs: Record<string, string> = {
-      '{': '}',
-      '[': ']',
-      '(': ')',
-    };
-
-    const expectedClosing = pairs[lastChar];
-    if (expectedClosing && afterText.startsWith(expectedClosing)) {
-      return { inCurrentLine: true };
-    }
-
-    return null;
-  }
-
-  /**
-   * Планирует отложенный flush обновлений text mode
-   * Использует queueMicrotask для оптимальной производительности
-   */
-  private scheduleTextModeFlush(): void {
-    if (!this.textMode) {
-      return;
-    }
-    if (this.textModeFlushScheduled) {
-      return; // Уже запланирован
-    }
-    this.textModeFlushScheduled = true;
-    queueMicrotask(() => this.flushTextModeSafe());
-  }
-
-  /**
-   * Безопасный flush с защитой от повторного входа
-   */
-  private flushTextModeSafe(): void {
-    if (this.isFlushingTextMode) {
-      return; // Guard against re-entrancy
-    }
-
-    this.textModeFlushScheduled = false;
-    this.isFlushingTextMode = true;
-
+  // The renderer emits synchronously. An identical patch emits nothing and must
+  // never suppress the next keystroke.
+  private applyExternalChange(write: () => void): void {
+    const previous = this.applyingExternalChange;
+    this.applyingExternalChange = true;
     try {
-      this.flushPendingTextModeUpdates();
+      write();
     } finally {
-      this.isFlushingTextMode = false;
+      this.applyingExternalChange = previous;
     }
-  }
-
-  /**
-   * Чистый, простой flush без параметров
-   * Обрабатывает все pending updates
-   */
-  private flushPendingTextModeUpdates(): void {
-    if (!this.textModePendingUpdates.size) {
-      return;
-    }
-
-    const updates = [...this.textModePendingUpdates.entries()]
-      .map(([id, text]) => ({ id, text }));
-
-    this.textModePendingUpdates.clear();
-    this.strokeRenderer.bulkUpdateStrokes(updates);
-    this.invalidateTextModeHighlightCache();
   }
 
   /**
@@ -1050,13 +956,13 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
       return;
     }
 
+    this.edits.clear();
     const prepared =
       strokes.length === 0 && this.textMode
         ? [this.createEmptyStroke()]
         : strokes.map(stroke => ({ ...stroke }));
 
-    this.suppressStrokesEmit += 1;
-    this.strokeRenderer.updateStrokes(prepared);
+    this.applyExternalChange(() => this.strokeRenderer.updateStrokes(prepared));
     if (this.codeAvailableData && this.codeAvailableData.length > 0) {
       this.availableDataService.recalculateUsage(prepared);
     }
@@ -1069,6 +975,7 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
   }
 
   getCurrentStrokesSnapshot(): Stroke[] {
+    this.edits.flush();
     return this.strokeRenderer.getStrokes().map(stroke => ({ ...stroke }));
   }
 
@@ -1076,16 +983,9 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
     if (!Array.isArray(updates) || !updates.length) {
       return;
     }
-    const prepared = updates.map(stroke => ({ ...stroke }));
-    this.suppressStrokesEmit += 1;
-    this.strokeRenderer.bulkUpdateStrokes(prepared.map(stroke => ({
-      id: stroke.id,
-      text: stroke.text,
-      type: stroke.type,
-      depth: stroke.depth,
-      flags: stroke.flags,
-      closeId: stroke.closeId
-    })));
+    this.edits.flush();
+    this.applyExternalChange(() => this.strokeRenderer.bulkUpdateStrokes(updates));
+    this.invalidateTextModeHighlightCache();
     const refreshed = this.strokeRenderer.getStrokes();
     if (this.codeAvailableData && this.codeAvailableData.length > 0) {
       this.availableDataService.recalculateUsage(refreshed);
@@ -1130,7 +1030,7 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
         return;
       }
 
-      const caretOffset = this.getCaretOffset(element);
+      const caretOffset = getCaretOffset(element, this.textMode);
       const currentText = element.textContent ?? '';
       const beforeText = currentText.slice(0, caretOffset);
       const afterText = currentText.slice(caretOffset);
@@ -1150,7 +1050,7 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
 
     if (event.key === 'Tab') {
       event.preventDefault();
-      const caretOffset = this.getCaretOffset(element);
+      const caretOffset = getCaretOffset(element, this.textMode);
       const newDepth = (stroke.depth ?? 0) + 1;
 
       this.strokeRenderer.updateStroke(stroke.id, { depth: newDepth });
@@ -1161,14 +1061,14 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
         const target = this.scrollContainer?.nativeElement.querySelector<HTMLElement>(
           `.stroke-text.text-mode[data-stroke-id="${stroke.id}"]`
         ) ?? element;
-        this.setCaretPosition(target, caretOffset);
+        setCaretPosition(target, caretOffset);
       });
       return;
     }
 
     if (event.key === 'Backspace') {
       const selection = window.getSelection();
-      const caretOffset = this.getCaretOffset(element);
+      const caretOffset = getCaretOffset(element, this.textMode);
 
       if (caretOffset === 0 && selection && selection.isCollapsed) {
         event.preventDefault();
@@ -1206,7 +1106,7 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
             `.stroke-text.text-mode[data-stroke-id="${stroke.id}"]`
           ) ?? element;
 
-          requestAnimationFrame(() => this.setCaretPosition(focusTarget, 0));
+          requestAnimationFrame(() => setCaretPosition(focusTarget, 0));
 
           return;
         }
@@ -1220,7 +1120,7 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
           return;
         }
 
-        const prevDisplay = this.toEditorView(prevStroke.text, prevStroke.type);
+        const prevDisplay = (prevStroke.text ?? '');
         const currentDisplay = element.innerText ?? '';
         const mergedSegments = [prevDisplay + currentDisplay];
 
@@ -1236,7 +1136,7 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
             );
             if (target) {
               target.focus();
-              this.setCaretPosition(target, prevDisplay.length);
+              setCaretPosition(target, prevDisplay.length);
             }
             this.performScrollToActiveLine();
           });
@@ -1251,7 +1151,10 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
       const original = this.textModeOriginals.get(stroke.id);
       if (original !== undefined) {
         const element = event.target as HTMLElement;
-        element.innerText = this.toEditorView(original, stroke.type);
+        element.textContent = original;
+        stroke.text = original;
+        this.edits.set(stroke.id, original);
+        this.invalidateTextModeHighlightCache();
       }
       (event.target as HTMLElement)?.blur();
     }
@@ -1262,7 +1165,6 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
       return;
     }
 
-    this.scheduleTextModeFlush();
     const clipboardData = event.clipboardData ?? (window as any).clipboardData;
     const pastedText = clipboardData?.getData?.('text/plain') ?? '';
     if (!pastedText) {
@@ -1272,7 +1174,7 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
     event.preventDefault();
 
     const element = event.target as HTMLElement;
-    const { start, end } = this.getSelectionOffsets(element);
+    const { start, end } = getSelectionOffsets(element);
     const currentContent = element.innerText ?? '';
 
     const beforeText = currentContent.slice(0, start);
@@ -1337,7 +1239,6 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
 
     // Текст уже сохранен в input, просто очищаем и обновляем подсветку
     this.textModeOriginals.delete(stroke.id);
-    this.scheduleTextModeFlush();
 
     if (this.focusedStrokeId === stroke.id) {
       this.focusedStrokeId = null;
@@ -1345,7 +1246,7 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
   }
 
   getTextModeDisplay(stroke: StrokeWithLine): string {
-    return this.toEditorView(stroke.text ?? '', stroke.type);
+    return (stroke.text ?? '');
   }
 
 
@@ -1371,7 +1272,7 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
     // Используем Unicode Private Use Area символ, который не обрабатывается HTML парсером
     const LINE_BREAK_MARKER = '\uE000';
     const documentText = this.visibleStrokes
-      .map(s => this.toEditorView(s.text ?? '', s.type))
+      .map(s => (s.text ?? ''))
       .join(LINE_BREAK_MARKER);
 
     const highlighted = this.highlightCache.highlight(documentText, language);
@@ -1450,7 +1351,7 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
       highlighted = highlightedLines[currentIndex];
     } else {
       // Fallback: подсвечиваем только текущую строку (если stroke не найден)
-      const displayText = this.toEditorView(currentText, stroke.type);
+      const displayText = (currentText ?? '');
       const language = this.getLanguageForHighlight(this.codingLangId);
       highlighted = this.highlightCache.highlight(displayText, language);
     }
@@ -1492,84 +1393,6 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
   }
 
 
-  private toEditorView(text: string, type: StrokeType): string {
-    return text ?? '';
-  }
-
-  private fromEditorView(text: string, type: StrokeType): string {
-    if (type === StrokeType.TEXT) {
-      return text.replace(/\r?\n/g, '');
-    }
-    return text;
-  }
-
-  private getSelectionOffsets(element: HTMLElement): { start: number; end: number } {
-    const selection = window.getSelection();
-    if (!selection || selection.rangeCount === 0) {
-      const length = element.innerText?.length ?? 0;
-      return { start: length, end: length };
-    }
-
-    const range = selection.getRangeAt(0);
-    if (!element.contains(range.startContainer) || !element.contains(range.endContainer)) {
-      const length = element.innerText?.length ?? 0;
-      return { start: length, end: length };
-    }
-
-    const startRange = range.cloneRange();
-    startRange.selectNodeContents(element);
-    startRange.setEnd(range.startContainer, range.startOffset);
-    const start = startRange.toString().length;
-
-    const endRange = range.cloneRange();
-    endRange.selectNodeContents(element);
-    endRange.setEnd(range.endContainer, range.endOffset);
-    const end = endRange.toString().length;
-
-    return { start, end };
-  }
-
-  private hasSelectionInside(element: HTMLElement): boolean {
-    const selection = window.getSelection();
-    if (!selection || selection.rangeCount === 0) {
-      return false;
-    }
-    const range = selection.getRangeAt(0);
-    return element.contains(range.startContainer);
-  }
-
-
-  private getCaretOffset(element: HTMLElement): number {
-    const selection = window.getSelection();
-    if (!selection || selection.rangeCount === 0) {
-      // В text-mode используем textContent, иначе innerText
-      return this.textMode ? (element.textContent?.length ?? 0) : (element.innerText?.length ?? 0);
-    }
-
-    const range = selection.getRangeAt(0);
-    if (!element.contains(range.startContainer)) {
-      // В text-mode используем textContent, иначе innerText
-      return this.textMode ? (element.textContent?.length ?? 0) : (element.innerText?.length ?? 0);
-    }
-
-    const preRange = range.cloneRange();
-    preRange.selectNodeContents(element);
-    preRange.setEnd(range.startContainer, range.startOffset);
-    // В text-mode используем textContent для более точного подсчета
-    if (this.textMode) {
-      // Для text-mode используем textContent напрямую
-      const textContent = element.textContent ?? '';
-      const rangeText = preRange.toString();
-      // Проверяем, что rangeText соответствует началу textContent
-      if (textContent.startsWith(rangeText)) {
-        return rangeText.length;
-      }
-      // Fallback: используем стандартный метод
-      return preRange.toString().length;
-    }
-    return preRange.toString().length;
-  }
-
   private handleTextModeVerticalNavigation(
     direction: -1 | 1,
     stroke: StrokeWithLine,
@@ -1579,7 +1402,6 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
       return;
     }
 
-    this.scheduleTextModeFlush();
 
     const activeStrokes = this.getActiveVisibleStrokes();
     const currentIndex = activeStrokes.findIndex(item => item.id === stroke.id);
@@ -1592,7 +1414,7 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
       return;
     }
 
-    const caretOffset = this.getCaretOffset(currentElement);
+    const caretOffset = getCaretOffset(currentElement, this.textMode);
     const currentColumn = (stroke.depth ?? 0) * this.spacesPerDepth + caretOffset;
     if (this.textModePreferredColumn === null) {
       this.textModePreferredColumn = currentColumn;
@@ -1619,7 +1441,7 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
 
     requestAnimationFrame(() => {
       targetElement.focus({ preventScroll: true });
-      this.setCaretPosition(targetElement, caretForTarget);
+      setCaretPosition(targetElement, caretForTarget);
       this.performScrollToActiveLine();
     });
   }
@@ -1680,39 +1502,8 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
     return this.codingLangId;
   }
 
-  private calculateInsertionDepth(strokes: Stroke[], insertIndex: number): number {
-    const previousStroke = insertIndex > 0 ? strokes[insertIndex - 1] : undefined;
-    const nextStroke = insertIndex < strokes.length ? strokes[insertIndex] : undefined;
-    return this.resolveTargetDepth(previousStroke, nextStroke);
-  }
-
-  private resolveTargetDepth(previousStroke?: Stroke, nextStroke?: Stroke): number {
-    if (previousStroke?.type === StrokeType.OPEN) {
-      const parentDepth = previousStroke.depth ?? 0;
-      if (!nextStroke) {
-        return parentDepth + 1;
-      }
-      if (nextStroke.depth > parentDepth) {
-        return parentDepth + 1;
-      }
-      if (nextStroke.type === StrokeType.CLOSE && nextStroke.depth === parentDepth) {
-        return parentDepth + 1;
-      }
-    }
-
-    if (previousStroke) {
-      return previousStroke.depth ?? 0;
-    }
-
-    if (nextStroke) {
-      return nextStroke.depth ?? 0;
-    }
-
-    return 0;
-  }
-
   private createSelfStroke(block: AvailableBlockUsage, depth: number): Stroke {
-    const id = this.generateStrokeId();
+    const id = nextStrokeIds(this.strokeRenderer.currentStrokes, 1)[0];
     const text = this.buildSelfText(block);
     return {
       id,
@@ -1723,94 +1514,11 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
     };
   }
 
-  private generateStrokeId(): number {
-    const current = this.strokeRenderer.currentStrokes;
-    let maxId = 0;
-    for (const stroke of current) {
-      if (stroke.id > maxId) {
-        maxId = stroke.id;
-      }
-    }
-    return maxId + 1;
-  }
-
-  private getNextStrokeIds(count: number): number[] {
-    const current = this.strokeRenderer.currentStrokes;
-    let maxId = 0;
-    for (const stroke of current) {
-      if (stroke.id > maxId) {
-        maxId = stroke.id;
-      }
-    }
-    return Array.from({ length: count }, (_, index) => maxId + index + 1);
-  }
-
-  private areStrokesEqual(left: Stroke[], right: Stroke[]): boolean {
-    if (left.length !== right.length) {
-      return false;
-    }
-
-    for (let index = 0; index < left.length; index += 1) {
-      const a = left[index];
-      const b = right[index];
-
-      if (
-        a.id !== b.id ||
-        a.type !== b.type ||
-        a.text !== b.text ||
-        (a.depth ?? 0) !== (b.depth ?? 0) ||
-        (a.flags ?? 0) !== (b.flags ?? 0) ||
-        (a.closeId ?? null) !== (b.closeId ?? null)
-      ) {
-        return false;
-      }
-    }
-
-    return true;
-  }
-
-  private areStrokeWithLineArraysEqual(left: StrokeWithLine[], right: StrokeWithLine[]): boolean {
-    if (left.length !== right.length) {
-      return false;
-    }
-
-    for (let index = 0; index < left.length; index += 1) {
-      const a = left[index];
-      const b = right[index];
-
-      if (
-        a.id !== b.id ||
-        a.type !== b.type ||
-        a.text !== b.text ||
-        (a.depth ?? 0) !== (b.depth ?? 0) ||
-        (a.flags ?? 0) !== (b.flags ?? 0) ||
-        (a.closeId ?? null) !== (b.closeId ?? null) ||
-        a.lineNumber !== b.lineNumber
-      ) {
-        return false;
-      }
-    }
-
-    return true;
-  }
-
-  private normalizeEditorSegment(segment: string | undefined): string {
-    if (!segment) {
-      return '';
-    }
-    // Заменяем non-breaking spaces на обычные пробелы
-    // НЕ удаляем обычные пробелы - они важны для форматирования кода
-    const normalized = this.fromEditorView(segment, StrokeType.TEXT).replace(/\u00A0/g, ' ');
-    // Возвращаем как есть - не обрезаем пробелы, чтобы сохранить форматирование
-    return normalized;
-  }
-
   private replaceStrokeWithTextSegments(
     stroke: StrokeWithLine,
     segments: string[],
     depths?: number[]
   ): number | null {
-    this.scheduleTextModeFlush();
     if (segments.length === 0) {
       return null;
     }
@@ -1821,8 +1529,8 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
       return null;
     }
 
-    const normalizedSegments = segments.map(segment => this.normalizeEditorSegment(segment));
-    const newIds = [stroke.id, ...this.getNextStrokeIds(normalizedSegments.length - 1)];
+    const normalizedSegments = segments.map(segment => normalizeEditorSegment(segment));
+    const newIds = [stroke.id, ...nextStrokeIds(this.strokeRenderer.currentStrokes, normalizedSegments.length - 1)];
     const baseDepth = stroke.depth ?? 0;
 
     const newStrokes: Stroke[] = normalizedSegments.map((text, index) => {
@@ -1855,41 +1563,6 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
     updated[index] = { ...updated[index], ...updates };
     this.visibleStrokes = updated;
     this.invalidateTextModeHighlightCache();
-  }
-
-  private setCaretPosition(element: HTMLElement, offset: number): void {
-    const selection = window.getSelection();
-    if (!selection) {
-      return;
-    }
-
-    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-    let remaining = offset;
-    let targetNode: Text | null = null;
-
-    while (true) {
-      const node = walker.nextNode() as Text | null;
-      if (!node) {
-        break;
-      }
-      const length = node.textContent?.length ?? 0;
-      if (remaining <= length) {
-        targetNode = node;
-        break;
-      }
-      remaining -= length;
-    }
-
-    const range = document.createRange();
-    if (targetNode) {
-      range.setStart(targetNode, Math.max(0, remaining));
-    } else {
-      range.selectNodeContents(element);
-      range.collapse(false);
-    }
-
-    selection.removeAllRanges();
-    selection.addRange(range);
   }
 
   private buildSelfText(block: AvailableBlockUsage): string {
@@ -1931,7 +1604,7 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
         element.focus({ preventScroll: true });
         if (!isDirectTextTarget) {
           const fallbackOffset = element.textContent?.length ?? 0;
-          this.setCaretPosition(element, fallbackOffset);
+          setCaretPosition(element, fallbackOffset);
         }
       }
       return;
@@ -2190,7 +1863,7 @@ export class CodeEditorComponent implements OnInit, OnDestroy, OnChanges {
 
   ngOnDestroy(): void {
     // При уничтожении компонента делаем синхронный flush
-    this.flushTextModeSafe();
+    this.edits.flush();
     this.subVisible?.unsubscribe();
     this.subStrokes?.unsubscribe();
     this.subBlocks?.unsubscribe();

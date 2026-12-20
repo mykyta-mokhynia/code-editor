@@ -1,3 +1,4 @@
+import { assembleCode, cssSyntaxErrors } from './source-code';
 import * as vm from 'vm';
 import {
     ValidationResponse,
@@ -63,9 +64,7 @@ export class ValidationPipeline {
         const outputs: ValidationResponse['outputs'] = {};
 
         // 1. Assembly
-        const html = this.assemble(userStrokes, 1, defaultLangId);
-        const css = this.assemble(userStrokes, 2, defaultLangId);
-        const js = this.assemble(userStrokes, 3, defaultLangId);
+        const { html, css, js } = assembleCode(userStrokes, defaultLangId);
         const fullCode = [html, css, js].join('\n');
 
         outputs.display = this.wrapHtml(html, css, js);
@@ -73,7 +72,7 @@ export class ValidationPipeline {
         // 2. Syntax Validation (JS is covered by Sandbox later)
         const htmlRules = rules['HTML_LINTER']?.params || {};
         errors.push(...HtmlLinter.validate(html, htmlRules));
-        this.validateCssSyntax(css, errors);
+        errors.push(...cssSyntaxErrors(css));
 
         // 3. Execution (Sandbox for JS)
         if (projectType === ProjectType.JS_ONLY || projectType === ProjectType.WEB_FULL) {
@@ -109,56 +108,6 @@ export class ValidationPipeline {
                 durationMs: Date.now() - startTime
             }
         };
-    }
-
-    private validateCssSyntax(css: string, errors: IValidationError[]) {
-        if (!css.trim()) return;
-        const lines = css.split('\n');
-        let openCount = 0;
-        let lastOpenLine = -1;
-
-        lines.forEach((line, i) => {
-            const matchesOpen = line.match(/{/g) || [];
-            const matchesClose = line.match(/}/g) || [];
-
-            if (matchesOpen.length > 0) {
-                openCount += matchesOpen.length;
-                lastOpenLine = i;
-            }
-            if (matchesClose.length > 0) {
-                openCount -= matchesClose.length;
-                if (openCount < 0) {
-                    errors.push({
-                        type: 'val-error',
-                        severity: 'error',
-                        strokeNum: i,
-                        text: 'Unexpected closing brace "}" in CSS',
-                        ruleId: 'CSS_SYNTAX_STRAY_CLOSE'
-                    });
-                    openCount = 0;
-                }
-            }
-        });
-
-        if (openCount > 0) {
-            errors.push({
-                type: 'val-error',
-                severity: 'error',
-                strokeNum: lastOpenLine,
-                text: 'Unbalanced braces in CSS (missing "}")',
-                ruleId: 'CSS_SYNTAX_UNBALANCED'
-            });
-        }
-    }
-
-    private assemble(strokes: any[], langId: number, defaultLangId?: number): string {
-        return strokes
-            .filter(s => {
-                const sLangId = s.langId || s.codingLangId || defaultLangId;
-                return sLangId === langId;
-            })
-            .map(s => s.text || '')
-            .join('\n');
     }
 
     private wrapHtml(html: string, css: string, js: string): string {

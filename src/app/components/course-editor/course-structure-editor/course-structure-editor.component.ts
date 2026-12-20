@@ -2,7 +2,7 @@ import { Component, Input, Output, EventEmitter, OnChanges, SimpleChanges, ViewC
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
-import { CourseLangData, CourseSectionStructure, CourseLevelStructure, CourseSectionTranslation, SubLevelEditorData, SubLevelLangData } from '../course-editor.component';
+import { CourseLangData, CourseSectionStructure, CourseSectionTranslation, SubLevelEditorData, SubLevelLangData } from '../course-editor.component';
 import { ContentComponent } from '../../content/content.component';
 import { SubLevelCodeStepComponent } from '../sublevel-editor/sublevel-code-step/sublevel-code-step.component';
 import { SubLevelTaskStepComponent } from '../sublevel-editor/sublevel-task-step/sublevel-task-step.component';
@@ -18,32 +18,11 @@ import { HttpClient } from '@angular/common/http';
 import { connLink, presentSnackBar } from 'src/global';
 import { SnackBarColor } from 'src/app/types/enums/snackbar-color.enum';
 
-interface SectionState extends CourseSectionStructure {
-  tempId: string;
-  levels: LevelState[];
-  translations: CourseSectionTranslation[];
-}
-
-interface SubLevelState extends Omit<SubLevelEditorData, 'subLevelLangs'> {
-  tempId: string;
-  translations: SubLevelLangData[];
-  subLevelLangs?: SubLevelLangData[];
-  hasTask?: boolean; // Флаг для отключения task и code
-}
-
-interface LevelState extends CourseLevelStructure {
-  tempId: string;
-  isActive?: boolean;
-  subLevels?: SubLevelState[];
-}
-
-type ValidationProblem = {
-  type: 'section' | 'level' | 'sublevel';
-  sectionTitle: string;
-  levelTitle?: string;
-  subLevelTitle?: string;
-  issues: string[];
-};
+import type { SectionState, LevelState, SubLevelState } from './structure.types';
+import { inspectCourse, type CourseReport } from './course-validation';
+import { searchSections, reorderVisibleSections } from './structure-search';
+import { CourseTitles } from './course-titles';
+import { CourseStructure } from './course-structure';
 
 @Component({
   selector: 'course-structure-editor',
@@ -119,7 +98,7 @@ export class CourseStructureEditorComponent implements OnInit, OnChanges, AfterV
   editingSubLevel: SubLevelState | null = null;
   currentLangTab: number = 1;
   private selectionSub?: Subscription;
-  private validationCache = new Map<string | number, { hasIssues: boolean; issues: string[] }>();
+  filteredSections: SectionState[] = [];
 
   constructor(
     private cdr: ChangeDetectorRef,
@@ -193,13 +172,9 @@ export class CourseStructureEditorComponent implements OnInit, OnChanges, AfterV
     }
 
     if (changes['sections'] || changes['languages']) {
-      this.sectionsState = this.cloneSections(this.sections);
-      if (this.searchQuery) {
-        this.updateExpandedSectionsForSearch();
-      }
+      this.sectionsState = this.structure.cloneSections(this.sections);
+      this.refreshStructure();
       this.ensureSelectionState();
-      // Выполняем единоразовую проверку при загрузке
-      setTimeout(() => this.validateAllLevels(), 0);
     }
   }
 
@@ -222,6 +197,7 @@ export class CourseStructureEditorComponent implements OnInit, OnChanges, AfterV
 
     // Переключаем язык
     this.activeLanguageId = langId;
+    this.refreshStructure();
     
     // Обновляем контент редактора после переключения языка
     if (this.selectedSubLevelId && this.contentEditor) {
@@ -303,7 +279,7 @@ export class CourseStructureEditorComponent implements OnInit, OnChanges, AfterV
     if (this.editingSection) {
       // Edit mode - проверяем, изменилось ли название
       const oldTitle = this.editingSection.title || '';
-      const newTranslations = this.syncTranslations(this.sectionDraft, primaryTitle);
+      const newTranslations = this.structure.syncTranslations(this.sectionDraft, primaryTitle);
       
       // Проверяем, изменились ли переводы
       const translationsChanged = JSON.stringify(this.editingSection.translations) !== JSON.stringify(newTranslations);
@@ -317,24 +293,22 @@ export class CourseStructureEditorComponent implements OnInit, OnChanges, AfterV
       // Что-то изменилось, обновляем
       this.editingSection.title = primaryTitle;
       this.editingSection.translations = newTranslations;
-      this.updateSectionValidation(this.editingSection);
       this.emitChange();
       this.closeSectionDialog();
     } else {
       // Add mode
       const order = this.sectionsState.length + 1;
       const section: SectionState = {
-        tempId: this.generateId('section'),
+        tempId: this.structure.generateId('section'),
         id: undefined,
         orderNum: order,
         title: primaryTitle,
         collapsed: false,
         levels: [],
-        translations: this.syncTranslations(this.sectionDraft, primaryTitle)
+        translations: this.structure.syncTranslations(this.sectionDraft, primaryTitle)
       };
 
       this.sectionsState.push(section);
-      this.updateSectionValidation(section);
       this.selectionService.setSection(section.tempId);
       this.expandedSections = {
         ...this.expandedSections,
@@ -415,13 +389,12 @@ export class CourseStructureEditorComponent implements OnInit, OnChanges, AfterV
         langId: d.langId,
         title: d.title.trim() || primaryTitle
       }));
-      this.updateLevelValidation(this.editingLevel, this.currentSectionForLevel);
       this.emitChange();
       this.closeLevelDialog();
     } else {
       // Add mode
       const newLevel: LevelState = {
-        tempId: this.generateId('level'),
+        tempId: this.structure.generateId('level'),
         id: undefined,
         orderNum: this.currentSectionForLevel.levels.length + 1,
         title: primaryTitle,
@@ -433,8 +406,7 @@ export class CourseStructureEditorComponent implements OnInit, OnChanges, AfterV
       };
 
       this.currentSectionForLevel.levels.push(newLevel);
-      this.normalizeLevels(this.currentSectionForLevel);
-      this.updateLevelValidation(newLevel, this.currentSectionForLevel);
+      this.structure.normalizeLevels(this.currentSectionForLevel);
       this.emitChange();
       this.closeLevelDialog();
     }
@@ -446,12 +418,6 @@ export class CourseStructureEditorComponent implements OnInit, OnChanges, AfterV
 
   getCurrentLangData(): { langId: number; title: string } | undefined {
     return this.levelDraft.find(l => l.langId === this.currentLangTab);
-  }
-
-  getLanguageName(langId: number): string {
-    if (langId === 1) return 'English';
-    if (langId === 2) return 'French';
-    return `Language ${langId}`;
   }
 
   getLanguageFlag(langId: number): string {
@@ -480,7 +446,7 @@ export class CourseStructureEditorComponent implements OnInit, OnChanges, AfterV
 
     if (!this.languages.length) {
       const newLevel: LevelState = {
-        tempId: this.generateId('level'),
+        tempId: this.structure.generateId('level'),
         id: undefined,
         orderNum: section.levels.length + 1,
         title: `Level ${section.levels.length + 1}`,
@@ -488,7 +454,7 @@ export class CourseStructureEditorComponent implements OnInit, OnChanges, AfterV
         translations: []
       };
       section.levels.push(newLevel);
-      this.normalizeLevels(section);
+      this.structure.normalizeLevels(section);
       this.emitChange();
       return;
     }
@@ -591,7 +557,6 @@ export class CourseStructureEditorComponent implements OnInit, OnChanges, AfterV
         this.editingSubLevel.subLevelLangs = newTranslations;
       }
       
-      this.updateSubLevelValidation(this.editingSubLevel);
       this.emitChange();
       this.closeSubLevelDialog();
     } else {
@@ -606,7 +571,7 @@ export class CourseStructureEditorComponent implements OnInit, OnChanges, AfterV
         task: d.task
       }));
       const newSubLevel: SubLevelState = {
-        tempId: this.generateId('sublevel'),
+        tempId: this.structure.generateId('sublevel'),
         id: undefined,
         orderNum: this.currentLevelForSubLevel.subLevels.length + 1,
         translations,
@@ -618,8 +583,7 @@ export class CourseStructureEditorComponent implements OnInit, OnChanges, AfterV
       };
 
       this.currentLevelForSubLevel.subLevels.push(newSubLevel);
-      this.normalizeSubLevels(this.currentLevelForSubLevel);
-      this.updateSubLevelValidation(newSubLevel);
+      this.structure.normalizeSubLevels(this.currentLevelForSubLevel);
       this.emitChange();
       this.closeSubLevelDialog();
     }
@@ -645,7 +609,7 @@ export class CourseStructureEditorComponent implements OnInit, OnChanges, AfterV
         task: ''
       }];
       const newSubLevel: SubLevelState = {
-        tempId: this.generateId('sublevel'),
+        tempId: this.structure.generateId('sublevel'),
         id: undefined,
         orderNum: level.subLevels.length + 1,
         translations,
@@ -656,7 +620,7 @@ export class CourseStructureEditorComponent implements OnInit, OnChanges, AfterV
         codeEditorData: null
       };
       level.subLevels.push(newSubLevel);
-      this.normalizeSubLevels(level);
+      this.structure.normalizeSubLevels(level);
       this.emitChange();
       return;
     }
@@ -710,15 +674,6 @@ export class CourseStructureEditorComponent implements OnInit, OnChanges, AfterV
     }, 100);
   }
 
-  getSubLevelTitle(subLevel: SubLevelState): string {
-    const currentLangId = this.activeLanguageId ?? this.languages[0]?.langId;
-    if (currentLangId === undefined) {
-      return subLevel.translations[0]?.title || `Sub-Level ${subLevel.orderNum}`;
-    }
-    const translated = subLevel.translations.find(t => t.langId === currentLangId)?.title;
-    return translated && translated.trim().length > 0 ? translated : (subLevel.translations[0]?.title || `Sub-Level ${subLevel.orderNum}`);
-  }
-
   editSubLevel(level: LevelState, subLevel: SubLevelState, event: Event): void {
     event.stopPropagation();
     this.openSubLevelDialog(level, subLevel, event);
@@ -727,17 +682,8 @@ export class CourseStructureEditorComponent implements OnInit, OnChanges, AfterV
   deleteSubLevel(level: LevelState, subLevel: SubLevelState, subLevelIndex: number, event: Event): void {
     event.stopPropagation();
     if (level.subLevels) {
-      const subLevelId = this.getSubLevelIdentifier(subLevel);
-      this.validationCache.delete(`sublevel:${subLevelId}`);
       level.subLevels.splice(subLevelIndex, 1);
-      this.normalizeSubLevels(level);
-      // Обновляем валидацию уровня и секции
-      for (const section of this.sectionsState) {
-        if (section.levels.some(l => this.getLevelIdentifier(l) === this.getLevelIdentifier(level))) {
-          this.updateLevelValidation(level, section);
-          break;
-        }
-      }
+      this.structure.normalizeSubLevels(level);
       this.emitChange();
     }
   }
@@ -750,7 +696,7 @@ export class CourseStructureEditorComponent implements OnInit, OnChanges, AfterV
       level.subLevels = [];
     }
     moveItemInArray(level.subLevels, event.previousIndex, event.currentIndex);
-    this.normalizeSubLevels(level);
+    this.structure.normalizeSubLevels(level);
     this.emitChange();
   }
 
@@ -856,7 +802,6 @@ export class CourseStructureEditorComponent implements OnInit, OnChanges, AfterV
       });
     }
     
-    this.updateSubLevelValidation(subLevel);
     this.emitChange();
   }
 
@@ -912,7 +857,6 @@ export class CourseStructureEditorComponent implements OnInit, OnChanges, AfterV
     }
     
     translation.content = newContent;
-    this.updateSubLevelValidation(subLevel);
     this.emitChange();
   }
 
@@ -1034,7 +978,6 @@ export class CourseStructureEditorComponent implements OnInit, OnChanges, AfterV
     const editorData = subLevel as SubLevelEditorData;
     this.workspaceStateService.clear(editorData, targetLangId);
 
-    this.updateSubLevelValidation(subLevel);
     this.emitChange();
     this.refreshContentEditor();
     
@@ -1058,7 +1001,6 @@ export class CourseStructureEditorComponent implements OnInit, OnChanges, AfterV
     const editorData = subLevel as SubLevelEditorData;
     this.workspaceStateService.clear(editorData, targetLangId);
 
-    this.updateSubLevelValidation(subLevel);
     this.emitChange();
     this.refreshContentEditor();
     
@@ -1091,61 +1033,19 @@ export class CourseStructureEditorComponent implements OnInit, OnChanges, AfterV
     this.cdr.detectChanges();
   }
 
-  get filteredSections(): SectionState[] {
-    if (!this.searchQuery.trim()) {
-      return this.sectionsState;
-    }
-
-    const query = this.searchQuery.toLowerCase();
-    return this.sectionsState.filter(section => {
-      const sectionTitle = this.getSectionTitle(section).toLowerCase();
-      const hasMatchingSection = sectionTitle.includes(query);
-      const hasMatchingLevel = section.levels.some(level => {
-        const levelMatches = this.getLevelTitle(level).toLowerCase().includes(query);
-        const hasMatchingSubLevel = level.subLevels?.some(subLevel => 
-          this.getSubLevelTitle(subLevel).toLowerCase().includes(query)
-        );
-        return levelMatches || hasMatchingSubLevel;
-      });
-      return hasMatchingSection || hasMatchingLevel;
-    });
-  }
-
   updateExpandedSectionsForSearch(): void {
-    if (!this.searchQuery.trim()) {
-      return;
-    }
-
-    const query = this.searchQuery.toLowerCase();
-    this.sectionsState.forEach(section => {
-      const sectionTitle = this.getSectionTitle(section).toLowerCase();
-      const hasMatchingLevel = section.levels.some(level => {
-        const levelMatches = this.getLevelTitle(level).toLowerCase().includes(query);
-        const hasMatchingSubLevel = level.subLevels?.some(subLevel => 
-          this.getSubLevelTitle(subLevel).toLowerCase().includes(query)
-        );
-        if (hasMatchingSubLevel) {
-          this.expandedLevels = {
-            ...this.expandedLevels,
-            [String(this.getLevelIdentifier(level))]: true
-          };
-        }
-        return levelMatches || hasMatchingSubLevel;
-      });
-      
-      if (sectionTitle.includes(query) || hasMatchingLevel) {
-        this.expandedSections = {
-          ...this.expandedSections,
-          [String(this.getSectionIdentifier(section))]: true
-        };
-      }
+    const result = searchSections(this.sectionsState, this.searchQuery, {
+      section: item => this.getSectionTitle(item),
+      level: item => this.getLevelTitle(item),
+      subLevel: item => this.getSubLevelTitle(item)
     });
+    this.filteredSections = result.sections;
+    this.expandedSections = { ...this.expandedSections, ...result.expandedSections };
+    this.expandedLevels = { ...this.expandedLevels, ...result.expandedLevels };
   }
 
   onSearchChange(): void {
-    if (this.searchQuery.trim()) {
-      this.updateExpandedSectionsForSearch();
-    }
+    this.updateExpandedSectionsForSearch();
   }
 
   selectSection(section: SectionState): void {
@@ -1173,7 +1073,6 @@ export class CourseStructureEditorComponent implements OnInit, OnChanges, AfterV
       section.title = primaryTranslation?.['title'] || section.title;
     }
 
-    this.updateSectionValidation(section);
     this.emitChange();
   }
 
@@ -1196,7 +1095,6 @@ export class CourseStructureEditorComponent implements OnInit, OnChanges, AfterV
       }
     }
     
-    this.updateLevelValidation(level, section);
     this.emitChange();
   }
 
@@ -1204,45 +1102,19 @@ export class CourseStructureEditorComponent implements OnInit, OnChanges, AfterV
     if (event) {
       event.stopPropagation();
     }
-    const level = section.levels[levelIndex];
-    if (level) {
-      const levelId = this.getLevelIdentifier(level);
-      this.validationCache.delete(`level:${levelId}`);
-      // Удаляем валидацию всех sub-levels
-      if (level.subLevels) {
-        level.subLevels.forEach(subLevel => {
-          const subLevelId = this.getSubLevelIdentifier(subLevel);
-          this.validationCache.delete(`sublevel:${subLevelId}`);
-        });
-      }
-    }
+    if (!section.levels[levelIndex]) return;
     section.levels.splice(levelIndex, 1);
-    this.normalizeLevels(section);
-    this.updateSectionValidation(section);
+    this.structure.normalizeLevels(section);
     this.emitChange();
   }
 
-  removeSection(sectionIndex: number): void {
-    const section = this.sectionsState[sectionIndex];
-    if (section) {
-      const sectionId = this.getSectionIdentifier(section);
-      this.validationCache.delete(`section:${sectionId}`);
-      // Удаляем валидацию всех levels и sub-levels
-      section.levels.forEach(level => {
-        const levelId = this.getLevelIdentifier(level);
-        this.validationCache.delete(`level:${levelId}`);
-        if (level.subLevels) {
-          level.subLevels.forEach(subLevel => {
-            const subLevelId = this.getSubLevelIdentifier(subLevel);
-            this.validationCache.delete(`sublevel:${subLevelId}`);
-          });
-        }
-      });
-    }
+  removeSection(section: SectionState): void {
+    const sectionIndex = this.sectionsState.indexOf(section);
+    if (sectionIndex < 0) return;
     this.sectionsState.splice(sectionIndex, 1);
     this.sectionsState.forEach((section, index) => {
       section.orderNum = index + 1;
-      this.normalizeLevels(section);
+      this.structure.normalizeLevels(section);
     });
     this.emitChange();
   }
@@ -1272,26 +1144,6 @@ export class CourseStructureEditorComponent implements OnInit, OnChanges, AfterV
     return this.editingSectionId === this.getSectionIdentifier(section);
   }
 
-  getSectionTitle(section: SectionState): string {
-    const currentLangId = this.activeLanguageId ?? this.languages[0]?.langId;
-    if (currentLangId === undefined) {
-      return section.title;
-    }
-    const translated = section.translations.find(t => t['langId'] === currentLangId)?.['title'];
-    return translated && translated.trim().length > 0 ? translated : section.title;
-  }
-
-  getLevelTitle(level: LevelState): string {
-    const currentLangId = this.activeLanguageId ?? this.languages[0]?.['langId'];
-    if (currentLangId !== undefined && level.translations) {
-      const translation = level.translations.find(t => t['langId'] === currentLangId);
-      if (translation?.['title'] && translation['title'].trim().length > 0) {
-        return translation['title'];
-      }
-    }
-    return level.title && level.title.trim().length > 0 ? level.title : `Level ${level.orderNum}`;
-  }
-
   onDragStarted(event?: any): void {
     document.body.classList.add('cdk-drag-dragging');
   }
@@ -1313,10 +1165,10 @@ export class CourseStructureEditorComponent implements OnInit, OnChanges, AfterV
     if (event.previousIndex === event.currentIndex) {
       return;
     }
-    moveItemInArray(this.sectionsState, event.previousIndex, event.currentIndex);
+    if (!reorderVisibleSections(this.sectionsState, this.filteredSections, event.item.data, event.currentIndex)) return;
     this.sectionsState.forEach((section, index) => {
       section.orderNum = index + 1;
-      this.normalizeLevels(section);
+      this.structure.normalizeLevels(section);
     });
     this.emitChange();
   }
@@ -1326,7 +1178,7 @@ export class CourseStructureEditorComponent implements OnInit, OnChanges, AfterV
       return;
     }
     moveItemInArray(section.levels, event.previousIndex, event.currentIndex);
-    this.normalizeLevels(section);
+    this.structure.normalizeLevels(section);
     this.emitChange();
   }
 
@@ -1393,9 +1245,9 @@ export class CourseStructureEditorComponent implements OnInit, OnChanges, AfterV
     this.openSectionDialog(section);
   }
 
-  deleteSection(section: SectionState, sectionIndex: number, event: Event): void {
+  deleteSection(section: SectionState, event: Event): void {
     event.stopPropagation();
-    this.removeSection(sectionIndex);
+    this.removeSection(section);
   }
 
   canTranslateSection(section: SectionState): boolean {
@@ -1649,16 +1501,8 @@ export class CourseStructureEditorComponent implements OnInit, OnChanges, AfterV
   }
 
   onSave(): void {
-    // Обновляем валидацию всех элементов перед сохранением
-    this.validateAllLevels();
-    
-    // Собираем все проблемы
-    const allProblems = this.collectAllProblems();
-    
-    // Автоматически устанавливаем isActive: false для проблемных уровней
-    this.markIncompleteLevelsAsInactive(allProblems);
-    
-    // Показываем список проблем, если они есть
+    this.refreshStructure();
+    const { problems: allProblems, incomplete } = this.report;
     if (allProblems.length > 0) {
       const dialogRef = this.dialog.open(ValidationProblemsDialogComponent, {
         width: '800px',
@@ -1671,6 +1515,7 @@ export class CourseStructureEditorComponent implements OnInit, OnChanges, AfterV
 
       dialogRef.afterClosed().pipe(take(1)).subscribe((confirmed: boolean) => {
         if (confirmed) {
+          incomplete.forEach(level => level.isActive = false);
           this.emitChange();
           this.save.emit();
         }
@@ -1679,6 +1524,7 @@ export class CourseStructureEditorComponent implements OnInit, OnChanges, AfterV
       return;
     }
     
+    incomplete.forEach(level => level.isActive = false);
     this.emitChange();
     this.save.emit();
   }
@@ -1805,33 +1651,8 @@ export class CourseStructureEditorComponent implements OnInit, OnChanges, AfterV
   }
 
   private emitChange(): void {
-    const payload = this.sectionsState.map(section => ({
-      id: section.id,
-      orderNum: section.orderNum,
-      title: section.title,
-      collapsed: section.collapsed ?? false,
-      levels: section.levels.map(level => ({
-        id: level.id,
-        orderNum: level.orderNum,
-        title: level.title,
-        tempId: level.tempId,
-        isActive: level.isActive !== false,
-        translations: level.translations,
-        subLevels: level.subLevels?.map(subLevel => ({
-          id: subLevel.id,
-          orderNum: subLevel.orderNum,
-          tempId: subLevel.tempId,
-          translations: subLevel.translations,
-          codingLangIds: subLevel.codingLangIds || [],
-          hasCodeEditor: subLevel.hasCodeEditor || false,
-          hasTask: typeof subLevel.hasTask === 'boolean' ? subLevel.hasTask : true, // Сохраняем реальное значение, по умолчанию true только если undefined
-          codeEditorData: subLevel.codeEditorData || null
-        }))
-      })),
-      tempId: section.tempId,
-      translations: this.syncTranslations(section.translations, section.title)
-    }));
-    this.sectionsChange.emit(payload);
+    this.refreshStructure();
+    this.sectionsChange.emit(this.structure.serialize(this.sectionsState));
     this.ensureSelectionState();
   }
 
@@ -1942,7 +1763,6 @@ export class CourseStructureEditorComponent implements OnInit, OnChanges, AfterV
             this.workspaceStateService.setTasks(editorData, targetLangId, translatedTasks);
           }
           
-          this.updateSubLevelValidation(subLevel);
           
           // Update code workspace key BEFORE emitChange to force component recreation
           // This will cause sublevel-code-step to reinitialize and reload data
@@ -2097,615 +1917,32 @@ export class CourseStructureEditorComponent implements OnInit, OnChanges, AfterV
     return level.subLevels.find(subLevel => this.getSubLevelIdentifier(subLevel) === id);
   }
 
-  private normalizeSubLevelState(subLevel: any): SubLevelState {
-    const translations: SubLevelLangData[] = subLevel.translations || subLevel.subLevelLangs || [];
-    const codingLangIds: number[] = Array.isArray(subLevel.codingLangIds) ? subLevel.codingLangIds : [];
-    const hasCodeEditor: boolean =
-      typeof subLevel.hasCodeEditor === 'boolean'
-        ? subLevel.hasCodeEditor
-        : (Array.isArray(subLevel.codeEditorData) && subLevel.codeEditorData.length > 0);
-    // Маппим includeTask -> hasTask, если includeTask есть, используем его, иначе hasTask, иначе по умолчанию true
-    // Важно: проверяем hasTask в первую очередь, так как он уже может быть правильно установлен из includeTask
-    const hasTask: boolean = typeof subLevel.hasTask === 'boolean'
-      ? subLevel.hasTask
-      : (typeof subLevel.includeTask === 'boolean' ? subLevel.includeTask : true);
-
-    return {
-      id: subLevel.id,
-      tempId: subLevel.tempId ?? this.generateId('sublevel'),
-      orderNum: subLevel.orderNum,
-      translations,
-      subLevelLangs: translations,
-      codingLangIds,
-      hasCodeEditor,
-      hasTask,
-      codeEditorData: subLevel.codeEditorData || null
-    };
+  private get structure(): CourseStructure {
+    return new CourseStructure(this.languages, this.activeLanguageId);
   }
 
-  private cloneSections(sections: CourseSectionStructure[]): SectionState[] {
-    return sections.map(section => {
-      const cloned: SectionState = {
-        id: section.id,
-        tempId: section.tempId ?? this.generateId('section'),
-        orderNum: section.orderNum,
-        title: section.title,
-        collapsed: section.collapsed ?? false,
-        levels: (section.levels ?? []).map(level => {
-          const levelState: LevelState = {
-            id: level.id,
-            tempId: level.tempId ?? this.generateId('level'),
-            orderNum: level.orderNum,
-            title: level.title || `Level ${level.orderNum}`,
-            translations: level.translations || [],
-            isActive: (level as any).isActive !== false,
-            subLevels: (level as any).subLevels?.map((subLevel: any) => this.normalizeSubLevelState(subLevel))
-          };
-          if (levelState.subLevels) {
-            this.normalizeSubLevels(levelState);
-          }
-          return levelState;
-        }),
-        translations: this.syncTranslations(section.translations, section.title)
-      };
-      this.normalizeLevels(cloned);
-      return cloned;
-    });
-  }
+  private titles = new CourseTitles(undefined);
+  readonly getSectionTitle = (item: SectionState) => this.titles.getSectionTitle(item);
+  readonly getLevelTitle = (item: LevelState) => this.titles.getLevelTitle(item);
+  readonly getSubLevelTitle = (item: SubLevelState) => this.titles.getSubLevelTitle(item);
+  readonly getLanguageName = (id: number) => this.titles.getLanguageName(id);
 
-  private syncTranslations(translations: CourseSectionTranslation[] = [], fallbackTitle?: string): CourseSectionTranslation[] {
-    if (!this.languages?.length) {
-      return translations;
-    }
+  private report: CourseReport = inspectCourse([], [], this.titles);
 
-    const map = new Map<number, string>();
-    translations.forEach(t => map.set(t['langId'], t['title']));
-
-    const primaryId = this.languages[0]?.langId;
-
-    return this.languages.map(lang => ({
-      langId: lang.langId,
-      title: map.get(lang.langId) ?? (lang.langId === primaryId ? fallbackTitle ?? '' : '')
-    }));
-  }
-
-  private normalizeLevels(section: SectionState): void {
-    section.levels.forEach((lvl, index) => {
-      lvl.orderNum = index + 1;
-      const currentTitle = lvl.title || this.getLevelTitle(lvl);
-      if (!currentTitle || currentTitle.trim().length === 0 || /^Level\s+\d+$/i.test(currentTitle)) {
-        lvl.title = `Level ${lvl.orderNum}`;
-        // Также обновляем primary translation
-        if (lvl.translations && lvl.translations.length > 0) {
-          const primaryTranslation = lvl.translations.find(t => t['langId'] === this.languages[0]?.['langId']);
-          if (primaryTranslation) {
-            primaryTranslation['title'] = `Level ${lvl.orderNum}`;
-          }
-        }
-      }
-      if (lvl.subLevels) {
-        this.normalizeSubLevels(lvl);
-      }
-    });
-  }
-
-  private normalizeSubLevels(level: LevelState): void {
-    if (!level.subLevels) return;
-    level.subLevels.forEach((subLvl, index) => {
-      subLvl.orderNum = index + 1;
-    });
-  }
-
-  private generateId(prefix: 'section' | 'level' | 'sublevel'): string {
-    return `${prefix}-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
-  }
-
-  // Validation methods
-  validateAllLevels(): void {
-    this.validationCache.clear();
-    this.sectionsState.forEach(section => {
-      // Validate sub-levels first
-      section.levels.forEach(level => {
-        if (level.subLevels) {
-          level.subLevels.forEach(subLevel => {
-            const subLevelId = this.getSubLevelIdentifier(subLevel);
-            const subValidation = this.validateSubLevel(subLevel);
-            this.validationCache.set(`sublevel:${subLevelId}`, subValidation);
-          });
-        }
-      });
-      
-      // Validate levels (includes cascading from sub-levels)
-      section.levels.forEach(level => {
-        const levelId = this.getLevelIdentifier(level);
-        const validation = this.validateLevel(level);
-        this.validationCache.set(`level:${levelId}`, validation);
-      });
-      
-      // Validate sections (includes cascading from levels)
-      const sectionId = this.getSectionIdentifier(section);
-      const sectionValidation = this.validateSection(section);
-      this.validationCache.set(`section:${sectionId}`, sectionValidation);
-    });
-  }
-
-  validateLevel(level: LevelState): { hasIssues: boolean; issues: string[] } {
-    const issues: string[] = [];
-    const activeLanguages = this.languages.filter(lang => lang.isActive !== false);
-    
-    if (activeLanguages.length === 0) {
-      return { hasIssues: false, issues: [] };
-    }
-
-    // Проверка переводов самого уровня
-    activeLanguages.forEach(lang => {
-      const translation = level.translations?.find(t => t.langId === lang.langId);
-      if (!translation || !translation.title || translation.title.trim().length === 0) {
-        issues.push(`Missing ${this.getLanguageName(lang.langId)} translation`);
-      }
-    });
-
-    // Проверка наличия sub-level: если их нет, это проблема
-    if (!level.subLevels || level.subLevels.length === 0) {
-      issues.push('No sub-levels found (level must have at least one sub-level)');
-    }
-
-    // Каскадная проверка: собираем проблемы из sub-levels
-    if (level.subLevels && level.subLevels.length > 0) {
-      level.subLevels.forEach(subLevel => {
-        const subLevelId = this.getSubLevelIdentifier(subLevel);
-        const cached = this.validationCache.get(`sublevel:${subLevelId}`);
-        if (cached && cached.hasIssues) {
-          // Добавляем проблемы из sub-level, но группируем по языкам
-          const subLevelTitle = this.getSubLevelTitle(subLevel);
-          cached.issues.forEach(issue => {
-            issues.push(`${subLevelTitle}: ${issue}`);
-          });
-        }
-      });
-    }
-
-    return { hasIssues: issues.length > 0, issues };
-  }
-
-  validateSection(section: SectionState): { hasIssues: boolean; issues: string[] } {
-    const issues: string[] = [];
-    const activeLanguages = this.languages.filter(lang => lang.isActive !== false);
-    
-    if (activeLanguages.length === 0) {
-      return { hasIssues: false, issues: [] };
-    }
-
-    // Проверка переводов самой секции
-    activeLanguages.forEach(lang => {
-      const translation = section.translations?.find(t => t.langId === lang.langId);
-      if (!translation || !translation.title || translation.title.trim().length === 0) {
-        issues.push(`Missing ${this.getLanguageName(lang.langId)} translation`);
-      }
-    });
-
-    // Каскадная проверка: собираем проблемы из levels
-    section.levels.forEach(level => {
-      const levelId = this.getLevelIdentifier(level);
-      const cached = this.validationCache.get(`level:${levelId}`);
-      if (cached && cached.hasIssues) {
-        const levelTitle = this.getLevelTitle(level);
-        cached.issues.forEach(issue => {
-          issues.push(`${levelTitle}: ${issue}`);
-        });
-      }
-    });
-
-    return { hasIssues: issues.length > 0, issues };
-  }
-
-  validateSubLevel(subLevel: SubLevelState): { hasIssues: boolean; issues: string[] } {
-    const issues: string[] = [];
-    const activeLanguages = this.languages.filter(lang => lang.isActive !== false);
-    
-    if (activeLanguages.length === 0) {
-      return { hasIssues: false, issues: [] };
-    }
-
-    const translations = subLevel.translations || subLevel.subLevelLangs || [];
-    const hasTaskByLang = new Map<number, boolean>();
-    const hasContentByLang = new Map<number, boolean>();
-
-    activeLanguages.forEach(lang => {
-      const translation = translations.find(t => t.langId === lang.langId);
-      
-      // Проверка content (обязателен)
-      const hasContent = translation?.content && translation.content.trim().length > 0 && translation.content !== '<p></p>';
-      hasContentByLang.set(lang.langId, hasContent);
-      if (!hasContent) {
-        issues.push(`Missing ${this.getLanguageName(lang.langId)} content`);
-      }
-
-      // Проверка task (не обязателен, но если есть на одном языке, должен быть на другом)
-      const hasTask = translation?.task && translation.task.trim().length > 0;
-      hasTaskByLang.set(lang.langId, hasTask);
-    });
-
-    // Проверка согласованности task между языками
-    const taskLanguages = Array.from(hasTaskByLang.entries()).filter(([_, has]) => has).map(([langId]) => langId);
-    if (taskLanguages.length > 0 && taskLanguages.length < activeLanguages.length) {
-      const missingTaskLangs = activeLanguages
-        .filter(lang => !taskLanguages.includes(lang.langId))
-        .map(lang => this.getLanguageName(lang.langId));
-      issues.push(`Task exists but missing for: ${missingTaskLangs.join(', ')}`);
-    }
-
-    // Проверка code workspace (обязателен если есть task и hasTask включен)
-    if (taskLanguages.length > 0 && subLevel.hasTask !== false) {
-      const hasCodeWorkspace = subLevel.hasCodeEditor && 
-                               Array.isArray(subLevel.codeEditorData) && 
-                               subLevel.codeEditorData.length > 0;
-      
-      if (!hasCodeWorkspace) {
-        issues.push('Missing code workspace (required when task exists)');
-      } else {
-        // Проверка что code workspace есть для всех языков где есть task
-        taskLanguages.forEach(langId => {
-          const hasWorkspaceForLang = Array.isArray(subLevel.codeEditorData) &&
-            subLevel.codeEditorData.some((task: any) => 
-              typeof task?.langId === 'number' && task.langId === langId
-            );
-          if (!hasWorkspaceForLang) {
-            issues.push(`Missing code workspace for ${this.getLanguageName(langId)}`);
-          }
-        });
-      }
-    }
-
-    return { hasIssues: issues.length > 0, issues };
-  }
-
-  hasSectionIssues(section: SectionState): boolean {
-    const sectionId = this.getSectionIdentifier(section);
-    const cached = this.validationCache.get(`section:${sectionId}`);
-    if (cached) {
-      return cached.hasIssues;
-    }
-    const validation = this.validateSection(section);
-    this.validationCache.set(`section:${sectionId}`, validation);
-    return validation.hasIssues;
-  }
-
-  getSectionIssues(section: SectionState): string[] {
-    const sectionId = this.getSectionIdentifier(section);
-    const cached = this.validationCache.get(`section:${sectionId}`);
-    if (cached) {
-      return cached.issues;
-    }
-    const validation = this.validateSection(section);
-    this.validationCache.set(`section:${sectionId}`, validation);
-    return validation.issues;
-  }
-
-  hasLevelIssues(level: LevelState): boolean {
-    const levelId = this.getLevelIdentifier(level);
-    const cached = this.validationCache.get(`level:${levelId}`);
-    if (cached) {
-      return cached.hasIssues;
-    }
-    const validation = this.validateLevel(level);
-    this.validationCache.set(`level:${levelId}`, validation);
-    return validation.hasIssues;
-  }
-
-  getLevelIssues(level: LevelState): string[] {
-    const levelId = this.getLevelIdentifier(level);
-    const cached = this.validationCache.get(`level:${levelId}`);
-    if (cached) {
-      return cached.issues;
-    }
-    const validation = this.validateLevel(level);
-    this.validationCache.set(`level:${levelId}`, validation);
-    return validation.issues;
-  }
-
-  hasSubLevelIssues(subLevel: SubLevelState): boolean {
-    const subLevelId = this.getSubLevelIdentifier(subLevel);
-    const cached = this.validationCache.get(`sublevel:${subLevelId}`);
-    if (cached) {
-      return cached.hasIssues;
-    }
-    const validation = this.validateSubLevel(subLevel);
-    this.validationCache.set(`sublevel:${subLevelId}`, validation);
-    return validation.hasIssues;
-  }
-
-  getSubLevelIssues(subLevel: SubLevelState): string[] {
-    const subLevelId = this.getSubLevelIdentifier(subLevel);
-    const cached = this.validationCache.get(`sublevel:${subLevelId}`);
-    if (cached) {
-      return cached.issues;
-    }
-    const validation = this.validateSubLevel(subLevel);
-    this.validationCache.set(`sublevel:${subLevelId}`, validation);
-    return validation.issues;
-  }
-
-  // Методы для проверки проблем по конкретному языку (для индикаторов на кнопках EN/FR)
-  hasLanguageIssues(langId: number): boolean {
-    for (const section of this.sectionsState) {
-      // Проверка секции
-      const sectionTranslation = section.translations?.find(t => t.langId === langId);
-      if (!sectionTranslation || !sectionTranslation.title || sectionTranslation.title.trim().length === 0) {
-        return true;
-      }
-
-      // Проверка уровней и sub-levels
-      for (const level of section.levels) {
-        const levelTranslation = level.translations?.find(t => t.langId === langId);
-        if (!levelTranslation || !levelTranslation.title || levelTranslation.title.trim().length === 0) {
-          return true;
-        }
-
-        if (level.subLevels) {
-          for (const subLevel of level.subLevels) {
-            const subLevelTranslation = subLevel.translations?.find(t => t.langId === langId) ||
-                                       subLevel.subLevelLangs?.find(t => t.langId === langId);
-            
-            // Проверка content
-            const hasContent = subLevelTranslation?.content && 
-                             subLevelTranslation.content.trim().length > 0 && 
-                             subLevelTranslation.content !== '<p></p>';
-            if (!hasContent) {
-              return true;
-            }
-
-            // Проверка task и code workspace (если есть task на другом языке)
-            const hasTask = subLevelTranslation?.task && subLevelTranslation.task.trim().length > 0;
-            const activeLanguages = this.languages.filter(lang => lang.isActive !== false);
-            const hasTaskOnOtherLang = activeLanguages.some(lang => {
-              if (lang.langId === langId) return false;
-              const otherTranslation = subLevel.translations?.find(t => t.langId === lang.langId) ||
-                                      subLevel.subLevelLangs?.find(t => t.langId === lang.langId);
-              return otherTranslation?.task && otherTranslation.task.trim().length > 0;
-            });
-
-            if (hasTaskOnOtherLang && !hasTask) {
-              return true;
-            }
-
-            if (hasTask || hasTaskOnOtherLang) {
-              const hasCodeWorkspace = subLevel.hasCodeEditor &&
-                                      Array.isArray(subLevel.codeEditorData) &&
-                                      subLevel.codeEditorData.length > 0 &&
-                                      subLevel.codeEditorData.some((task: any) => 
-                                        typeof task?.langId === 'number' && task.langId === langId
-                                      );
-              if (!hasCodeWorkspace) {
-                return true;
-              }
-            }
-          }
-        }
-      }
-    }
-    return false;
-  }
-
-  updateSectionValidation(section: SectionState): void {
-    const sectionId = this.getSectionIdentifier(section);
-    const validation = this.validateSection(section);
-    this.validationCache.set(`section:${sectionId}`, validation);
+  private refreshStructure(): void {
+    this.titles = new CourseTitles(this.activeLanguageId ?? this.languages[0]?.langId);
+    this.report = inspectCourse(this.sectionsState, this.languages, this.titles);
+    this.filteredSections = this.sectionsState;
+    if (this.searchQuery.trim()) this.updateExpandedSectionsForSearch();
     this.cdr.markForCheck();
   }
 
-  updateLevelValidation(level: LevelState, section?: SectionState): void {
-    const levelId = this.getLevelIdentifier(level);
-    const validation = this.validateLevel(level);
-    this.validationCache.set(`level:${levelId}`, validation);
-    
-    // Обновляем валидацию родительской секции
-    if (section) {
-      this.updateSectionValidation(section);
-    } else {
-      // Ищем секцию содержащую этот уровень
-      for (const sect of this.sectionsState) {
-        if (sect.levels.some(l => this.getLevelIdentifier(l) === levelId)) {
-          this.updateSectionValidation(sect);
-          break;
-        }
-      }
-    }
-    
-    this.cdr.markForCheck();
+  hasLanguageIssues(id: number): boolean {
+    return this.report.languages.has(id);
   }
 
-  updateSubLevelValidation(subLevel: SubLevelState, level?: LevelState, section?: SectionState): void {
-    const subLevelId = this.getSubLevelIdentifier(subLevel);
-    const validation = this.validateSubLevel(subLevel);
-    this.validationCache.set(`sublevel:${subLevelId}`, validation);
-    
-    // Обновляем валидацию родительского уровня
-    if (level) {
-      this.updateLevelValidation(level, section);
-    } else {
-      // Ищем уровень и секцию содержащие этот sub-level
-      for (const sect of this.sectionsState) {
-        for (const lvl of sect.levels) {
-          if (lvl.subLevels?.some(sl => this.getSubLevelIdentifier(sl) === subLevelId)) {
-            this.updateLevelValidation(lvl, sect);
-            return;
-          }
-        }
-      }
-    }
-    
-    this.cdr.markForCheck();
-  }
-
-
-  // Сбор всех проблем
-  private collectAllProblems(): ValidationProblem[] {
-    const problems: ValidationProblem[] = [];
-    
-    this.sectionsState.forEach(section => {
-      const sectionId = this.getSectionIdentifier(section);
-      const sectionCached = this.validationCache.get(`section:${sectionId}`);
-      
-      // Проблемы секции (только собственные, без каскадных)
-      if (sectionCached && sectionCached.hasIssues) {
-        const sectionOwnIssues = sectionCached.issues.filter(issue => !issue.includes(':'));
-        if (sectionOwnIssues.length > 0) {
-          problems.push({
-            type: 'section',
-            sectionTitle: this.getSectionTitle(section),
-            issues: sectionOwnIssues
-          });
-        }
-      }
-      
-      // Проблемы уровней и sub-levels
-      section.levels.forEach(level => {
-        const levelId = this.getLevelIdentifier(level);
-        const levelCached = this.validationCache.get(`level:${levelId}`);
-        
-        // Проблемы самого уровня (только собственные, без каскадных из sub-levels)
-        if (levelCached && levelCached.hasIssues) {
-          const levelOwnIssues = levelCached.issues.filter(issue => !issue.includes(':'));
-          if (levelOwnIssues.length > 0) {
-            problems.push({
-              type: 'level',
-              sectionTitle: this.getSectionTitle(section),
-              levelTitle: this.getLevelTitle(level),
-              issues: levelOwnIssues
-            });
-          }
-        }
-        
-        // Проблемы sub-levels
-        if (level.subLevels) {
-          level.subLevels.forEach(subLevel => {
-            const subLevelId = this.getSubLevelIdentifier(subLevel);
-            const subLevelCached = this.validationCache.get(`sublevel:${subLevelId}`);
-            
-            if (subLevelCached && subLevelCached.hasIssues) {
-              problems.push({
-                type: 'sublevel',
-                sectionTitle: this.getSectionTitle(section),
-                levelTitle: this.getLevelTitle(level),
-                subLevelTitle: this.getSubLevelTitle(subLevel),
-                issues: subLevelCached.issues
-              });
-            }
-          });
-        }
-      });
-    });
-    
-    return problems;
-  }
-
-  // Автоматически устанавливает isActive: false для проблемных уровней
-  private markIncompleteLevelsAsInactive(problems: ValidationProblem[]): void {
-    const levelsToMarkInactive = new Set<string | number>();
-    
-    // Собираем все уровни с проблемами (как прямые проблемы уровня, так и проблемы sub-levels)
-    problems.forEach(problem => {
-      if (problem.type === 'level' || problem.type === 'sublevel') {
-        if (problem.levelTitle) {
-          // Находим уровень по названию и секции
-          for (const section of this.sectionsState) {
-            if (this.getSectionTitle(section) === problem.sectionTitle) {
-              const level = section.levels.find(l => this.getLevelTitle(l) === problem.levelTitle);
-              if (level) {
-                levelsToMarkInactive.add(this.getLevelIdentifier(level));
-                break;
-              }
-            }
-          }
-        }
-      }
-    });
-    
-    // Также проверяем уровни без sub-level
-    for (const section of this.sectionsState) {
-      for (const level of section.levels) {
-        if (!level.subLevels || level.subLevels.length === 0) {
-          levelsToMarkInactive.add(this.getLevelIdentifier(level));
-        }
-      }
-    }
-    
-    // Устанавливаем isActive: false для проблемных уровней
-    levelsToMarkInactive.forEach(levelId => {
-      for (const section of this.sectionsState) {
-        const level = section.levels.find(l => this.getLevelIdentifier(l) === levelId);
-        if (level && level.isActive !== false) {
-          level.isActive = false;
-          break;
-        }
-      }
-    });
-  }
-
-  // Форматирование сообщения с проблемами
-  private formatProblemsMessage(problems: ValidationProblem[]): string {
-    let message = 'Найдены следующие проблемы:\n\n';
-    
-    const sectionProblems = problems.filter(p => p.type === 'section');
-    const levelProblems = problems.filter(p => p.type === 'level');
-    const subLevelProblems = problems.filter(p => p.type === 'sublevel');
-    
-    // Проблемы секций
-    if (sectionProblems.length > 0) {
-      message += 'SECTION:\n';
-      sectionProblems.forEach(problem => {
-        message += `\n${problem.sectionTitle}:\n`;
-        problem.issues.forEach(issue => {
-          const formattedIssue = this.formatIssue(issue);
-          message += `  - ${formattedIssue}\n`;
-        });
-      });
-      message += '\n';
-    }
-    
-    // Проблемы уровней
-    if (levelProblems.length > 0) {
-      message += 'LEVEL:\n';
-      levelProblems.forEach(problem => {
-        message += `\n${problem.sectionTitle} > ${problem.levelTitle}:\n`;
-        problem.issues.forEach(issue => {
-          const formattedIssue = this.formatIssue(issue);
-          message += `  - ${formattedIssue}\n`;
-        });
-      });
-      message += '\n';
-    }
-    
-    // Проблемы sub-levels
-    if (subLevelProblems.length > 0) {
-      message += 'SUB-LEVEL:\n';
-      subLevelProblems.forEach(problem => {
-        message += `\n${problem.sectionTitle} > ${problem.levelTitle} > ${problem.subLevelTitle}:\n`;
-        problem.issues.forEach(issue => {
-          const formattedIssue = this.formatIssue(issue);
-          message += `  - ${formattedIssue}\n`;
-        });
-      });
-    }
-    
-    return message;
-  }
-
-  // Форматирование отдельной проблемы
-  private formatIssue(issue: string): string {
-    // Сохраняем информацию о языке для сообщений о контенте
-    return issue
-      .replace(/^Missing (.+?) content$/i, (match, langName) => `missing content on ${langName}`)
-      .replace(/^Missing (.+?) translation$/i, (match, langName) => `missing translation on ${langName}`)
-      .replace(/^Missing code workspace for (.+?)$/i, (match, langName) => `missing code workspace on ${langName}`)
-      .replace(/^Missing code workspace \(required when task exists\)$/i, 'missing code workspace (required when task exists)')
-      .replace(/^Task exists but missing for: (.+)$/i, (match, langs) => `missing task on ${langs}`)
-      .replace(/^No sub-levels found \(level must have at least one sub-level\)$/i, 'no sub-levels found (level must have at least one sub-level)')
-      .replace(/^(.+?): missing (.+?)$/i, (match, subLevel, issueText) => {
-        // Если проблема начинается с названия sub-level, убираем его (уже показано в заголовке)
-        return `missing ${issueText}`;
-      });
+  issuesFor(item: SectionState | LevelState | SubLevelState): string[] {
+    return this.report.issues.get(item) ?? [];
   }
 
   private showInfoDialog(title: string, message: string): void {

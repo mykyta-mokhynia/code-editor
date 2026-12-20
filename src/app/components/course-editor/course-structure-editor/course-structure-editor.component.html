@@ -90,7 +90,7 @@
         class="section-list">
         
         <div 
-          *ngFor="let section of filteredSections; let sectionIdx = index; trackBy: trackBySection" 
+          *ngFor="let section of filteredSections; trackBy: trackBySection"
           cdkDrag
           cdkDragRootElement=".section-name"
           [cdkDragData]="section"
@@ -104,13 +104,13 @@
             <span class="section-title">
               {{ getSectionTitle(section) || 'Section name' }}
               <span 
-                *ngIf="hasSectionIssues(section)" 
+                *ngIf="issuesFor(section).length"
                 class="warning-icon warning-tooltip"
                 (click)="$event.stopPropagation()">
                 <svg class="warning-icon-svg" viewBox="0 0 640 640" focusable="false" aria-hidden="true">
                   <path d="M592 544L48 544L320 48L592 544zM292 420L292 476L348 476L348 420L292 420zM288 224L300.8 384L339.2 384L352 224L288 224z"/>
                 </svg>
-                <span class="tooltip-text">{{ getSectionIssues(section).join(' • ') }}</span>
+                <span class="tooltip-text">{{ issuesFor(section).join(' • ') }}</span>
               </span>
             </span>
             <div class="section-actions">
@@ -129,7 +129,7 @@
                   <path d="M535.6 85.7C513.7 63.8 478.3 63.8 456.4 85.7L432 110.1L529.9 208L554.3 183.6C576.2 161.7 576.2 126.3 554.3 104.4L535.6 85.7zM236.4 305.7C230.3 311.8 225.6 319.3 222.9 327.6L193.3 416.4C190.4 425 192.7 434.5 199.1 441C205.5 447.5 215 449.7 223.7 446.8L312.5 417.2C320.7 414.5 328.2 409.8 334.4 403.7L496 241.9L398.1 144L236.4 305.7zM160 128C107 128 64 171 64 224L64 480C64 533 107 576 160 576L416 576C469 576 512 533 512 480L512 384C512 366.3 497.7 352 480 352C462.3 352 448 366.3 448 384L448 480C448 497.7 433.7 512 416 512L160 512C142.3 512 128 497.7 128 480L128 224C128 206.3 142.3 192 160 192L256 192C273.7 192 288 177.7 288 160C288 142.3 273.7 128 256 128L160 128z"/>
                 </svg>
               </button>
-              <button type="button" (click)="deleteSection(section, sectionIdx, $event)">
+              <button type="button" (click)="deleteSection(section, $event)">
                 <svg width="20" height="20" viewBox="0 0 640 640" fill="currentColor">
                   <path d="M232.7 69.9L224 96L128 96C110.3 96 96 110.3 96 128C96 145.7 110.3 160 128 160L512 160C529.7 160 544 145.7 544 128C544 110.3 529.7 96 512 96L416 96L407.3 69.9C402.9 56.8 390.7 48 376.9 48L263.1 48C249.3 48 237.1 56.8 232.7 69.9zM512 208L128 208L149.1 531.1C150.7 556.4 171.7 576 197 576L443 576C468.3 576 489.3 556.4 490.9 531.1L512 208z"/>
                 </svg>
@@ -162,13 +162,13 @@
                 (click)="!levelDrag && toggleLevel(level, section, $event)">
                 <span class="level-title">
                   <span 
-                    *ngIf="hasLevelIssues(level)" 
+                    *ngIf="issuesFor(level).length"
                     class="warning-icon warning-tooltip"
                     (click)="$event.stopPropagation()">
                     <svg class="warning-icon-svg" viewBox="0 0 640 640" focusable="false" aria-hidden="true">
                       <path d="M592 544L48 544L320 48L592 544zM292 420L292 476L348 476L348 420L292 420zM288 224L300.8 384L339.2 384L352 224L288 224z"/>
                     </svg>
-                    <span class="tooltip-text">{{ getLevelIssues(level).join(' • ') }}</span>
+                    <span class="tooltip-text">{{ issuesFor(level).join(' • ') }}</span>
                   </span>
                   {{ getLevelTitle(level) }}
                 </span>
@@ -219,13 +219,13 @@
                   (click)="selectSubLevel(section, level, subLevel, $event)">
                   <span class="sublevel-title">
                     <span 
-                      *ngIf="hasSubLevelIssues(subLevel)" 
+                      *ngIf="issuesFor(subLevel).length"
                       class="warning-icon warning-tooltip"
                       (click)="$event.stopPropagation()">
                       <svg class="warning-icon-svg" viewBox="0 0 640 640" focusable="false" aria-hidden="true">
                         <path d="M592 544L48 544L320 48L592 544zM292 420L292 476L348 476L348 420L292 420zM288 224L300.8 384L339.2 384L352 224L288 224z"/>
                       </svg>
-                      <span class="tooltip-text">{{ getSubLevelIssues(subLevel).join(' • ') }}</span>
+                      <span class="tooltip-text">{{ issuesFor(subLevel).join(' • ') }}</span>
                     </span>
                     {{ getSubLevelTitle(subLevel) }}
                   </span>

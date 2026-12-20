@@ -3,13 +3,8 @@ import { Component, Inject } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 
-export type ValidationProblem = {
-  type: 'section' | 'level' | 'sublevel';
-  sectionTitle: string;
-  levelTitle?: string;
-  subLevelTitle?: string;
-  issues: string[];
-};
+import type { ValidationProblem } from '../course-structure-editor/structure.types';
+export type { ValidationProblem } from '../course-structure-editor/structure.types';
 
 @Component({
   selector: 'validation-problems-dialog',

@@ -23,6 +23,17 @@ npm run build
 
 The Express build goes to `node/dist` and the Angular build to `www`. Both compile without backend credentials.
 
+## Verify changes
+
+Run both suites from the repository root after installing the dependencies above. The Angular tests require Chrome or Chromium. Set `CHROME_BIN` if Karma cannot find your browser.
+
+```sh
+npm test -- --watch=false --browsers=ChromeHeadless --progress=false
+npm test --prefix node
+```
+
+The client tests cover [text edit buffering](src/app/components/code-editor/text-edit-buffer.ts), [lesson previews](src/app/components/level/lesson.ts) and [course validation](src/app/components/course-editor/course-structure-editor/course-validation.ts). The server tests compile the API and check [task synchronization](node/src/modules/admin/course-tasks.ts) and [source assembly](node/src/modules/validators/source-code.ts) in memory. They do not connect to MySQL or Firebase.
+
 ## Running with your own infrastructure
 
 This public snapshot includes client and server source. It excludes the original MySQL database, lesson data, uploads and credentials. A working deployment requires a compatible MySQL schema and a Firebase project. The repository does not include a complete database bootstrap.

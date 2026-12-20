@@ -1,3 +1,4 @@
+import { editorTestProviders } from 'src/testing/editor-test-providers';
 import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { IonicModule } from '@ionic/angular';
 
@@ -9,8 +10,8 @@ describe('ResultComponent', () => {
 
   beforeEach(waitForAsync(() => {
     TestBed.configureTestingModule({
-      declarations: [ ResultComponent ],
-      imports: [IonicModule.forRoot()]
+      providers: editorTestProviders(),
+      imports: [ResultComponent, IonicModule.forRoot()]
     }).compileComponents();
 
     fixture = TestBed.createComponent(ResultComponent);

@@ -1,3 +1,6 @@
+import { MAT_DIALOG_DATA } from '@angular/material/dialog';
+import { BehaviorSubject, of } from 'rxjs';
+import { editorTestProviders } from 'src/testing/editor-test-providers';
 import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { IonicModule } from '@ionic/angular';
 
@@ -9,8 +12,13 @@ describe('EditComponent', () => {
 
   beforeEach(waitForAsync(() => {
     TestBed.configureTestingModule({
-      declarations: [ EditComponent ],
-      imports: [IonicModule.forRoot()]
+      providers: [
+        ...editorTestProviders(),
+        { provide: MAT_DIALOG_DATA, useValue: {
+          nodeEditService: { draft$: new BehaviorSubject(null), errors$: of([]) }
+        } }
+      ],
+      imports: [EditComponent, IonicModule.forRoot()]
     }).compileComponents();
 
     fixture = TestBed.createComponent(EditComponent);

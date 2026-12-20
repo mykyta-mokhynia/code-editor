@@ -1,3 +1,4 @@
+import { editorTestProviders } from 'src/testing/editor-test-providers';
 import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { IonicModule } from '@ionic/angular';
 
@@ -9,8 +10,8 @@ describe('SignInComponent', () => {
 
   beforeEach(waitForAsync(() => {
       TestBed.configureTestingModule({
-        declarations: [ SignInComponent ],
-        imports: [IonicModule.forRoot()]
+      providers: editorTestProviders(),
+        imports: [SignInComponent, IonicModule.forRoot()]
       }).compileComponents();
   
       fixture = TestBed.createComponent(SignInComponent);

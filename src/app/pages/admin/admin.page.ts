@@ -1,4 +1,5 @@
-import { Component, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Component, DestroyRef, inject, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -44,6 +45,8 @@ export class AdminPage implements OnInit, OnDestroy {
 
   private navSubscription?: Subscription;
 
+  private readonly destroyRef = inject(DestroyRef);
+
   constructor(
     public userAuthService: UserAuthService,
     private router: Router,
@@ -76,6 +79,7 @@ export class AdminPage implements OnInit, OnDestroy {
 
     // Ждем загрузки пользователя - проверяем currentUserComplete каждые 100ms
     interval(100).pipe(
+      takeUntilDestroyed(this.destroyRef),
       filter(() => !!this.userAuthService.currentUserComplete),
       take(1),
       timeout(10000), // Таймаут 10 секунд

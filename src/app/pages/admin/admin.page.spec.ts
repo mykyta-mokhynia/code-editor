@@ -1,3 +1,5 @@
+import { UserAuthService } from 'src/app/service/user-auth.service';
+import { editorTestProviders } from 'src/testing/editor-test-providers';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AdminPage } from './admin.page';
 
@@ -7,7 +9,8 @@ describe('AdminPage', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [AdminPage],
+      providers: [...editorTestProviders(), { provide: UserAuthService, useValue: { currentUserComplete: null } }],
+      imports: [AdminPage],
     }).compileComponents();
 
     fixture = TestBed.createComponent(AdminPage);

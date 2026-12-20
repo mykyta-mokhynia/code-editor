@@ -5,7 +5,7 @@ import { app, jsonParser } from "../../server";
 import { pool } from "../../db";
 
 // MySQL table types
-import { Section, SectionLang, Level, LevelLang, SubLevel, SubLevelLang, SubLevelTask } from "../../models/tables";
+import { Section, SectionLang, Level, LevelLang, SubLevel, SubLevelLang } from "../../models/tables";
 
 // CRUD functions
 import { getSectionUpsertQuery } from "../../crud/section/section_crud";
@@ -19,18 +19,7 @@ import { getSubLevelDataUpsertQuery } from "../../crud/sub-level/sub_level_data_
 // Errors
 import { ApiError } from "../../utils/api-error";
 
-// Helper function for stringifying JSON columns
-function stringifyJson(value: unknown): string | null {
-    if (value === null || value === undefined) {
-        return null;
-    }
-    try {
-        return JSON.stringify(value);
-    } catch (error) {
-        console.warn("Failed to stringify JSON payload", error);
-        return null;
-    }
-}
+import { planCourseTasks } from './course-tasks';
 
 /**
  * Внутренняя функция для сохранения структуры курса
@@ -147,83 +136,19 @@ export async function saveCourseStructureInternal(conn: any, courseId: number, s
                     await conn.query(subLevelLangQueryInfo.query);
                 }
 
-                // 7. Обработка Code Editor Data (sub_level_task)
-                // КРИТИЧНО: Сначала удаляем задачи, которые были удалены из редактора
-                // Получаем список всех существующих задач для данного subLevelId
-                const [existingTasks]: any = await conn.query(
+                const [existingTasks] = await conn.query(
                     'SELECT id, coding_lang_id, lang_id FROM sub_level_task WHERE sub_level_id = ?',
                     [subLevelId]
                 );
-
-                // Если hasCodeEditor = false или codeEditorData пустой, удаляем все задачи
-                if (!subLevelData.hasCodeEditor || !subLevelData.codeEditorData || !Array.isArray(subLevelData.codeEditorData) || subLevelData.codeEditorData.length === 0) {
-                    // Удаляем все существующие задачи для данного subLevelId
-                    if (existingTasks && existingTasks.length > 0) {
-                        await conn.query('DELETE FROM sub_level_task WHERE sub_level_id = ?', [subLevelId]);
-                    }
-                } else {
-                    // Создаем множество ключей (codingLangId, langId) из codeEditorData для быстрого поиска
-                    const codeEditorTaskKeys = new Set<string>();
-                    subLevelData.codeEditorData.forEach((task: any) => {
-                        if (task && task.codingLangId && task.langId) {
-                            const key = `${Number(task.codingLangId)}:${Number(task.langId)}`;
-                            codeEditorTaskKeys.add(key);
-                        }
-                    });
-
-                    // Удаляем задачи из БД, которые отсутствуют в codeEditorData
-                    for (const existingTask of existingTasks || []) {
-                        const key = `${existingTask.coding_lang_id}:${existingTask.lang_id}`;
-                        if (!codeEditorTaskKeys.has(key)) {
-                            // Задача была удалена из редактора, удаляем её из БД
-                            await conn.query('DELETE FROM sub_level_task WHERE id = ?', [existingTask.id]);
-                        }
-                    }
+                const { tasks, removedIds } = planCourseTasks(subLevelId, subLevelData, existingTasks);
+                if (removedIds.length) {
+                    await conn.query(
+                        'DELETE FROM sub_level_task WHERE sub_level_id = ? AND id IN (?)',
+                        [subLevelId, removedIds]
+                    );
                 }
-
-                // Теперь сохраняем/обновляем задачи из codeEditorData
-                if (subLevelData.hasCodeEditor && subLevelData.codeEditorData && Array.isArray(subLevelData.codeEditorData)) {
-                    // codeEditorData это массив объектов SubLevelTaskDraft
-                    // Каждый объект содержит: codingLangId, langId, userStrokes, correctStrokes, availableBlocks, validationRules
-                    for (const task of subLevelData.codeEditorData) {
-                        if (!task || !task.codingLangId || !task.langId) continue;
-
-                        // КРИТИЧНО: Синхронизируем task instructions из subLevelLangs в validationRules
-                        // Ищем соответствующий перевод для этого langId (проверяем оба варианта: translations и subLevelLangs)
-                        const langData = (subLevelData.translations || subLevelData.subLevelLangs || [])?.find((t: any) => t.langId === task.langId);
-                        const taskInstructions = langData?.task ?? '';
-
-                        // Обновляем validationRules с taskInstructions
-                        let validationRules = task.validationRules || {};
-                        if (typeof validationRules === 'string') {
-                            try {
-                                validationRules = JSON.parse(validationRules);
-                            } catch {
-                                validationRules = {};
-                            }
-                        }
-                        // Сохраняем taskInstructions (даже если пустая строка - это валидное состояние)
-                        validationRules.taskInstructions = taskInstructions;
-
-                        // Удаляем лишние данные превью, которые больше не используются
-                        delete validationRules.preview;
-
-                        const subLevelTask: SubLevelTask = {
-                            id: task.id || undefined,
-                            subLevelId: subLevelId,
-                            codingLangId: Number(task.codingLangId),
-                            langId: Number(task.langId),
-                            // КРИТИЧНО: Сохраняем пустые массивы как пустые массивы, а не как null
-                            // Это позволяет различать "не установлено" (null) от "явно удалено" ([])
-                            userStrokes: Array.isArray(task.userStrokes) ? task.userStrokes : (task.userStrokes || null),
-                            correctStrokes: Array.isArray(task.correctStrokes) ? task.correctStrokes : (task.correctStrokes || null),
-                            availableBlocks: Array.isArray(task.availableBlocks) ? task.availableBlocks : (task.availableBlocks || null),
-                            validationRules: validationRules
-                        };
-
-                        const taskQueryInfo = getSubLevelDataUpsertQuery(subLevelTask);
-                        await conn.query(taskQueryInfo.query);
-                    }
+                for (const task of tasks) {
+                    await conn.query(getSubLevelDataUpsertQuery(task).query);
                 }
             }
         }

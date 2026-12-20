@@ -22,11 +22,8 @@ import { ValidationOrchestratorService } from '../../services/result/validation-
 import { TaskCheckService, CheckTaskResponse, ValidationError } from '../../services/api/user/task-check.service';
 import { AiAssistantAction, AiAssistantService, AiLevelHelpRequest, AiLevelHelpResult } from '../../services/api/user/ai-assistant.service';
 
-export interface FlatSlide {
-  subLevelIndex: number;
-  mode: 'content' | 'editor' | 'result';
-  subLevel: SubLevelComplete;
-}
+import { buildSlides, hasTaskForSubLevel, parseTask, collectValidationRules, type FlatSlide } from './lesson';
+export type { FlatSlide } from './lesson';
 
 interface AiActionOption {
   id: AiAssistantAction;
@@ -145,12 +142,16 @@ export class LevelComponent implements OnInit, AfterViewInit, OnChanges, OnDestr
     }
   }
 
+  private readonly slideEvents = new AbortController();
+  private readyTimer?: ReturnType<typeof setTimeout>;
+
   ngAfterViewInit() {
     const swiperEl = this.mainSwiper?.nativeElement;
 
     // Функция инициализации после готовности Swiper
     const onSwiperReady = () => {
-      if (this.isSwiperReady) return;
+      if (this.isSwiperReady || this.slideEvents.signal.aborted) return;
+      clearTimeout(this.readyTimer);
 
       this.isSwiperReady = true;
       if (this.subLevels && this.subLevels.length > 0) {
@@ -166,16 +167,16 @@ export class LevelComponent implements OnInit, AfterViewInit, OnChanges, OnDestr
         onSwiperReady();
       } else {
         // Слушаем событие инициализации
-        swiperEl.addEventListener('swiperinit', onSwiperReady);
+        swiperEl.addEventListener('swiperinit', onSwiperReady, { once: true, signal: this.slideEvents.signal });
         // Фолбэк на случай, если событие не сработает
-        setTimeout(() => onSwiperReady(), 500);
+        this.readyTimer = setTimeout(onSwiperReady, 500);
       }
 
       // Добавляем нативный слушатель для смены слайдов
-      swiperEl.addEventListener('swiperslidechange', (e: any) => this.onFlatSlideChange(e));
+      swiperEl.addEventListener('swiperslidechange', (e: Event) => this.onFlatSlideChange(e), { signal: this.slideEvents.signal });
     } else {
       // Если элемента нет, просто запускаем через задержку
-      setTimeout(() => onSwiperReady(), 300);
+      this.readyTimer = setTimeout(onSwiperReady, 300);
     }
   }
 
@@ -215,8 +216,13 @@ export class LevelComponent implements OnInit, AfterViewInit, OnChanges, OnDestr
         }
 
         this.cdr.detectChanges();
-      } else if (currentValue) {
-        // Validation log removed
+      } else {
+        this.flatSlides = [];
+        this._currentCodeData = [];
+        this.currentSubLevelIndex = 0;
+        this.currentFlatIndex = 0;
+        this.lastLoadedSubLevelId = null;
+        this.lastLoadedSubLevelIndex = null;
       }
     }
 
@@ -227,6 +233,8 @@ export class LevelComponent implements OnInit, AfterViewInit, OnChanges, OnDestr
   }
 
   ngOnDestroy() {
+    clearTimeout(this.readyTimer);
+    this.slideEvents.abort();
     this._currentCodeData = [];
     this.flatSlides = [];
     this.lastLoadedSubLevelId = null;
@@ -240,35 +248,7 @@ export class LevelComponent implements OnInit, AfterViewInit, OnChanges, OnDestr
   }
 
   private rebuildFlatSlides(): void {
-    if (!this.subLevels) {
-      return;
-    }
-
-    this.flatSlides = [];
-    this.subLevels.forEach((subLevel, index) => {
-      const hasTask = this.hasTaskForSubLevel(subLevel);
-
-      // Content slide - always present
-      this.flatSlides.push({
-        subLevelIndex: index,
-        mode: 'content',
-        subLevel: subLevel
-      });
-
-      // Editor and Result slides - only if task is enabled
-      if (hasTask) {
-        this.flatSlides.push({
-          subLevelIndex: index,
-          mode: 'editor',
-          subLevel: subLevel
-        });
-        this.flatSlides.push({
-          subLevelIndex: index,
-          mode: 'result',
-          subLevel: subLevel
-        });
-      }
-    });
+    this.flatSlides = buildSlides(this.subLevels);
   }
 
   trackBySlide(index: number, slide: any): string {
@@ -310,9 +290,7 @@ export class LevelComponent implements OnInit, AfterViewInit, OnChanges, OnDestr
         // currentEditor.updateStroke(this.editingStroke); // Method doesn't exist on CodeEditorComponent
         this.closeEditModal();
         // Sync result inputs and bump version after edit
-        this.syncResultInputsFromCurrent();
-        this.bumpPreviewVersion();
-        this.cdr.markForCheck();
+        this.syncStrokesFromEditor();
       }
     }
   }
@@ -326,19 +304,10 @@ export class LevelComponent implements OnInit, AfterViewInit, OnChanges, OnDestr
       const currentEditor = this.getCurrentCodeEditor();
 
       if (currentEditor) {
-        // Find and delete the stroke from code editor
-        const strokes = (currentEditor as any).strokes;
-        if (strokes) {
-          const index = strokes.findIndex((s: any) => s.id === this.editingStroke.id);
-          if (index !== -1) {
-            strokes.splice(index, 1);
-            // currentEditor.getCurrentData(); // Trigger data update // Method doesn't exist on CodeEditorComponent
-          }
-        }
+        const rows = currentEditor.getCurrentStrokesSnapshot();
+        currentEditor.setExternalStrokes(rows.filter(row => row.id !== this.editingStroke.id));
         this.closeEditModal();
-        this.syncResultInputsFromCurrent();
-        this.bumpPreviewVersion();
-        this.cdr.markForCheck();
+        this.syncStrokesFromEditor();
       }
     }
   }
@@ -451,17 +420,7 @@ export class LevelComponent implements OnInit, AfterViewInit, OnChanges, OnDestr
   }
 
   // Проверка, есть ли task для конкретного sub-level (для использования в шаблоне)
-  hasTaskForSubLevel(subLevel: SubLevelComplete): boolean {
-    if (!subLevel) {
-      return false;
-    }
-    // Проверяем includeTask и наличие задач
-    const includeTask = subLevel.subLevel.includeTask;
-    const hasTasks = subLevel.subLevelTasks && subLevel.subLevelTasks.length > 0;
-
-    // Task включен если includeTask !== false И есть задачи
-    return includeTask !== false && hasTasks;
-  }
+  readonly hasTaskForSubLevel = hasTaskForSubLevel;
 
   describeCodingLanguages(tasks: any[]): string {
     if (!tasks || !tasks.length) {
@@ -478,7 +437,7 @@ export class LevelComponent implements OnInit, AfterViewInit, OnChanges, OnDestr
     this.selectedLanguage = codingLangId;
     this.navigateToLanguageSlide(codingLangId);
     // Sync result inputs and bump version after language selection
-    this.syncResultInputsFromCurrent();
+    this.syncStrokesFromEditor();
     this.bumpPreviewVersion();
     this.cdr.markForCheck();
   }
@@ -502,9 +461,7 @@ export class LevelComponent implements OnInit, AfterViewInit, OnChanges, OnDestr
           editorSwiper.swiper.slideTo(languageIndex);
         }
         // Sync result inputs and bump version after language change
-        this.syncResultInputsFromCurrent();
-        this.bumpPreviewVersion();
-        this.cdr.markForCheck();
+        this.syncStrokesFromEditor();
       }
     }
   }
@@ -523,7 +480,7 @@ export class LevelComponent implements OnInit, AfterViewInit, OnChanges, OnDestr
 
     if (this._currentCodeData && this._currentCodeData[activeIndex]) {
       this.selectedLanguage = this._currentCodeData[activeIndex].codingLangId;
-      this.syncResultInputsFromCurrent();
+      this.syncStrokesFromEditor();
       this.bumpPreviewVersion();
       this.cdr.markForCheck();
     }
@@ -554,7 +511,7 @@ export class LevelComponent implements OnInit, AfterViewInit, OnChanges, OnDestr
       return;
     }
 
-    this._currentCodeData = tasks.map(task => this.convertTaskToCodeData(task));
+    this._currentCodeData = tasks.map(parseTask);
     this.lastLoadedSubLevelId = currentId ?? null;
     this.lastLoadedSubLevelIndex = currentIndex;
     this.selectedLanguage = this._currentCodeData[0]?.codingLangId ?? 1;
@@ -563,42 +520,6 @@ export class LevelComponent implements OnInit, AfterViewInit, OnChanges, OnDestr
   }
 
   // Преобразует задачу в структуру данных для компонента
-  private convertTaskToCodeData(task: any): any {
-    const userStrokes = this.parseJsonSafely(task.userStrokes, []);
-    const correctStrokes = this.parseJsonSafely(task.correctStrokes, []);
-    const availableBlocks = this.parseJsonSafely(task.availableBlocks, []);
-    const validationRules = this.parseJsonSafely(task.validationRules, {});
-
-    // Бэкенд может возвращать langId или codingLangId
-    const langId = task.codingLangId ?? task.langId ?? 1;
-
-    return {
-      id: task.id,
-      codingLangId: langId,
-      langId: langId, // Для совместимости
-      validationRules,
-      userStrokes,      // Stroke[]
-      correctStrokes,   // Stroke[]
-      availableBlocks   // Stroke[]
-    };
-  }
-
-  private parseJsonSafely(data: any, fallback: any): any {
-    if (data === null || data === undefined) return fallback;
-    if (typeof data === 'string') {
-      try {
-        const parsed = JSON.parse(data);
-        return parsed ?? fallback;
-      } catch (e) {
-        console.error('LevelComponent: Failed to parse JSON field', e, data);
-        return fallback;
-      }
-    }
-    return data;
-  }
-
-  // Получает текущие strokes из редактора и обновляет _currentCodeData
-  // Получает текущие strokes из редактора и обновляет _currentCodeData
   syncStrokesFromEditor(): void {
     if (!this.codeEditors || !this._currentCodeData) {
       return;
@@ -613,7 +534,7 @@ export class LevelComponent implements OnInit, AfterViewInit, OnChanges, OnDestr
       // Find strictly matching editor for this language within current sub-level
       const editor = editors.find(e => e.codingLangId === data.codingLangId);
       if (editor) {
-        data.userStrokes = [...(editor.strokes || [])];
+        data.userStrokes = editor.getCurrentStrokesSnapshot();
       }
     });
 
@@ -639,34 +560,6 @@ export class LevelComponent implements OnInit, AfterViewInit, OnChanges, OnDestr
   }
 
   // Компилирует код из strokes в строки кода
-  private collectValidationRules(): any {
-    const rules: any = { html: [], css: [], js: [] };
-
-    if (!this._currentCodeData) return rules;
-
-    this._currentCodeData.forEach(data => {
-      let ruleData = data.validationRules;
-
-      // Parse if string
-      if (typeof ruleData === 'string') {
-        try {
-          ruleData = JSON.parse(ruleData);
-        } catch (e) {
-          console.warn('Failed to parse validation rules', e);
-          return;
-        }
-      }
-
-      if (!ruleData) return;
-
-      if (ruleData.html) rules.html.push(...ruleData.html);
-      if (ruleData.css) rules.css.push(...ruleData.css);
-      if (ruleData.js) rules.js.push(...ruleData.js);
-    });
-
-    return rules;
-  }
-
   private compileCurrentCode(): void {
     if (!this._currentCodeData || this._currentCodeData.length === 0) {
       this.htmlContentForResult = '';
@@ -695,7 +588,7 @@ export class LevelComponent implements OnInit, AfterViewInit, OnChanges, OnDestr
     this.jsContentForResult = jsCode;
 
     // Collect validation rules
-    const rules = this.collectValidationRules();
+    const rules = collectValidationRules(this._currentCodeData);
 
     const [syntaxValid, details] = this.validator.validateAll(htmlCode, cssCode, jsCode, rules);
 
@@ -790,27 +683,6 @@ export class LevelComponent implements OnInit, AfterViewInit, OnChanges, OnDestr
   }
 
   // Синхронизирует данные для result component
-  private syncResultInputsFromCurrent(): void {
-    if (!this.codeEditors || !this._currentCodeData) {
-      return;
-    }
-
-    const allEditors = this.codeEditors.toArray();
-    // Filter to only use editors for the current sub-level
-    const editors = allEditors.filter(e => e.subLevelIndex === this.currentSubLevelIndex);
-
-    // Sync strokes from matching editors
-    this._currentCodeData.forEach((data) => {
-      const editor = editors.find(e => e.codingLangId === data.codingLangId);
-      if (editor) {
-        data.userStrokes = [...(editor.strokes || [])];
-      }
-    });
-
-    this.compileCurrentCode();
-    this.bumpPreviewVersion();
-  }
-
   toggleMode(): void {
     if (this.currentMode === 'content') {
       this.goToSlideByMode('editor');
@@ -889,7 +761,7 @@ export class LevelComponent implements OnInit, AfterViewInit, OnChanges, OnDestr
 
         // Sync from UI only if we stay on the same sub-level
         if (previousId === newId && previousSubIndex === newSubIndex && newId !== null) {
-          this.syncResultInputsFromCurrent();
+          this.syncStrokesFromEditor();
         }
       }
 
@@ -1190,7 +1062,7 @@ export class LevelComponent implements OnInit, AfterViewInit, OnChanges, OnDestr
     this.showAiPopup = true;
 
     if (this.currentMode === 'editor') {
-      this.syncResultInputsFromCurrent();
+      this.syncStrokesFromEditor();
     }
 
     const request = this.buildAiRequest(action);
